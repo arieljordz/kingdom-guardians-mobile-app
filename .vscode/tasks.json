@@ -1,0 +1,57 @@
+{
+  // Run with Ctrl+Shift+B (default build) or Terminal > Run Task.
+  "version": "2.0.0",
+  "options": {
+    "shell": {
+      "executable": "powershell.exe",
+      "args": ["-NoProfile", "-Command"]
+    }
+  },
+  "presentation": {
+    "reveal": "always",
+    "panel": "dedicated",
+    "clear": true
+  },
+  "tasks": [
+    {
+      "label": "Build: Android APK",
+      "detail": "Release APK for 64-bit ARM phones, in android/app/build/outputs/apk/release",
+      "type": "shell",
+      "command": ".\\gradlew.bat app:assembleRelease -PreactNativeArchitectures=arm64-v8a",
+      "options": {
+        "cwd": "${workspaceFolder}/android",
+        "env": { "NODE_ENV": "production" }
+      },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Build: Android APK for emulator",
+      "detail": "Release APK for x86_64 emulators. Replaces the phone APK in the same folder",
+      "type": "shell",
+      "command": ".\\gradlew.bat app:assembleRelease -PreactNativeArchitectures=x86_64",
+      "options": {
+        "cwd": "${workspaceFolder}/android",
+        "env": { "NODE_ENV": "production" }
+      },
+      "group": "build",
+      "problemMatcher": []
+    },
+    {
+      "label": "Install: Android APK on connected device",
+      "detail": "Installs the last built release APK on the connected phone or running emulator",
+      "type": "shell",
+      "command": "& \"$env:ANDROID_HOME\\platform-tools\\adb.exe\" install -r android\\app\\build\\outputs\\apk\\release\\app-release.apk",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Prepare: Generate Android project",
+      "detail": "Run after a fresh clone, or after changing app.json, plugins or native packages",
+      "type": "shell",
+      "command": "npx.cmd expo prebuild --platform android --no-install --no-clean",
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    }
+  ]
+}
