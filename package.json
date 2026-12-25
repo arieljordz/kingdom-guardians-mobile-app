@@ -12,7 +12,9 @@
     "format": "prettier --write app src tests",
     "format:check": "prettier --check app src tests",
     "test": "jest",
-    "generate:audio": "node scripts/generate-audio.js"
+    "generate:audio": "node scripts/generate-audio.js",
+    "generate:icons": "node scripts/generate-icons.js",
+    "generate:licenses": "node scripts/generate-licenses.js"
   },
   "dependencies": {
     "@shopify/react-native-skia": "2.14.0",
@@ -25,6 +27,7 @@
     "expo-keep-awake": "~58.0.4",
     "expo-linking": "~58.0.18",
     "expo-router": "~58.1.2",
+    "expo-splash-screen": "~58.0.16",
     "expo-sqlite": "~58.0.20",
     "expo-status-bar": "~58.0.6",
     "react": "19.3.0",

@@ -1,0 +1,56 @@
+# QA Report
+## Kingdom Guardians — Phase 6
+
+Status: **closed on 2026-12-25** after the owner tested the game on their phone and reported that it works fine. The phone model, the way it was run and the individual checks were not recorded, so the table in section 4 stays open for the final release test in Phase 7.
+
+### 1. Automated checks
+
+169 tests pass, along with typecheck, lint and formatting. Besides the rules in the testing strategy, they cover:
+
+- **Random play:** 30 games (6 per level) with random commands, uneven frames and app interruptions. Each ended exactly once, with no invalid gold, lives, health or positions.
+- **Frame rate:** the same battle gives the same result at 30, 60 and 120 fps at 1x, and at 20 and 60 fps at 2x.
+- **Worst case:** 100 enemies with a tower on every pad at 2x takes about 1 ms per frame on the development PC. This covers the simulation only, not drawing.
+- **Saving:** migrations, results, unlocks, settings and reset run against real SQLite in Node, not through Expo's SQLite module.
+
+### 2. Balance
+
+A bot follows a fixed list of purchases. It never uses Sir Aldric or starts waves early.
+
+| Level | Lives left with mixed towers (of 20) |
+|---|---:|
+| Forest Road | 20 |
+| Mill Crossing | 17 |
+| Misty Glade | 6 |
+| Twin Roads | 7 |
+| Guardian's Grove | 15 |
+
+Every level is lost with no towers. The owner's phone test did not report any balance problem.
+
+### 3. Defects
+
+| # | Severity | Defect | Status |
+|---|---|---|---|
+| 1 | High | Building only archers beat every level | Fixed: more armor on orcs, trolls and the Forest Guardian. Tested. |
+| 2 | High | Android's Back button ended a battle at once | Fixed: it opens the pause menu. Not yet checked on a device. |
+| 3 | Medium | The screen could sleep during a wave | Fixed: it stays on in battle. Not yet checked on a device. |
+| 4 | High | Native Android builds fail on Windows because file paths are too long | Open. A short folder alone is not enough; shortened native paths are being tested. |
+
+### 4. Device checks
+
+| Check | Android emulator | Android phone | iPhone |
+|---|---|---|---|
+| Fresh install starts in airplane mode | Not done | Not done | Not done |
+| Build, upgrade, sell and use the hero | Not done | Not done | Not done |
+| Win, save and unlock the next level | Not done | Not done | Not done |
+| Progress and settings survive a force-close | Not done | Not done | Not done |
+| Lose, then restart with a fresh level | Not done | Not done | Not done |
+| Switching apps pauses the battle | Not done | Not done | Not done |
+| Back button and screen sleep | Not done | Not done | Not done |
+| Deleting progress | Not done | Not done | Not done |
+| Frame times and memory in a busy battle | Not done | Not done | Not done |
+| Tablet layout | Not done | Not done | Not done |
+| Sound, vibration, battery and heat | Needs a phone | Not done | Not done |
+
+### 5. Release gate
+
+Before store submission, repeat the checks in section 4 on the signed release build. The testing strategy requires physical Android and iOS devices, and an iOS build needs a Mac or a cloud build service.
