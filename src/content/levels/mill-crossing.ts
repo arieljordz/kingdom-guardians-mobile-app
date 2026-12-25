@@ -6,6 +6,7 @@ export const millCrossing: LevelDefinition = {
   name: 'Mill Crossing',
   briefing:
     'Armored orcs are marching on the mill. Arrows barely scratch them, but magic cuts through.',
+  strategy: 'Put a Mage where the road turns, and let Archers finish the lighter goblins.',
   startingGold: 320,
   startingLives: 20,
   sellRefundFraction: 0.6,

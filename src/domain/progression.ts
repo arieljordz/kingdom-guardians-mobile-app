@@ -24,6 +24,33 @@ export function getNextLevelId(campaignOrder: readonly string[], levelId: string
   return index === -1 ? null : (campaignOrder[index + 1] ?? null);
 }
 
+/** The next level to play, or null before the first battle and once everything is complete. */
+export function getContinueLevelId(
+  campaignOrder: readonly string[],
+  levels: ReadonlyMap<string, LevelProgress>,
+): string | null {
+  const hasPlayed = Array.from(levels.values()).some((level) => level.attempts > 0);
+  if (!hasPlayed) return null;
+  const isNext = (id: string) => {
+    const level = levels.get(id);
+    return level !== undefined && level.isUnlocked && !level.isCompleted;
+  };
+  return campaignOrder.find(isNext) ?? null;
+}
+
+/** Totals for a group of levels, such as a world. */
+export function summarizeLevels(
+  levelIds: readonly string[],
+  levels: ReadonlyMap<string, LevelProgress>,
+) {
+  const played = levelIds.flatMap((id) => levels.get(id) ?? []);
+  return {
+    totalLevels: levelIds.length,
+    completedLevels: played.filter((level) => level.isCompleted).length,
+    stars: played.reduce((total, level) => total + level.bestStars, 0),
+  };
+}
+
 /** Every level that should be open: the first one, and each one after a completed level. */
 export function getUnlockedLevelIds(
   campaignOrder: readonly string[],

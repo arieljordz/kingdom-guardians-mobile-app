@@ -6,6 +6,8 @@ export const guardianGrove: LevelDefinition = {
   name: "Guardian's Grove",
   briefing:
     'The Forest Guardian has turned against the kingdom. Hold the last road before the castle.',
+  strategy:
+    "Spread your towers out, so Root Slam cannot stop them all. Save Shield Wall for the boss's warning.",
   startingGold: 500,
   startingLives: 20,
   sellRefundFraction: 0.6,

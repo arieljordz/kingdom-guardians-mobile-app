@@ -16,7 +16,13 @@ function readLicense(name) {
   for (const source of [name, name.startsWith('expo-') ? 'expo' : name]) {
     const folder = path.join(ROOT, 'node_modules', source);
     const file = fs.readdirSync(folder).find((entry) => /^licen[cs]e(\.|$)/i.test(entry));
-    if (file) return fs.readFileSync(path.join(folder, file), 'utf8').replace(/\r\n/g, '\n').trim();
+    if (!file) continue;
+    // Font packages keep the license of the font itself in a second file.
+    return [file, 'LICENSE_FONT']
+      .map((entry) => path.join(folder, entry))
+      .filter((entry) => fs.existsSync(entry))
+      .map((entry) => fs.readFileSync(entry, 'utf8').replace(/\r\n/g, '\n').trim())
+      .join('\n\n');
   }
   return null;
 }

@@ -17,7 +17,13 @@ import {
 
 const { levels, towers } = getCatalog();
 const position = { x: 1, y: 2 };
-const defeated: GameEvent = { type: 'EnemyDefeated', enemyId: 'e', goldReward: 5, position };
+const defeated: GameEvent = {
+  type: 'EnemyDefeated',
+  enemyId: 'e',
+  definitionId: 'goblin',
+  goldReward: 5,
+  position,
+};
 const struck: GameEvent = { type: 'SpecialAttackStruck', enemyId: 'e', position, radius: 200 };
 
 describe('sounds and vibration', () => {
@@ -77,14 +83,14 @@ describe('tips and previews', () => {
     getTutorialTip({ hud, hasMovedHero, selection: padId ? { type: 'pad', padId } : null });
 
   it('lead a new player through the first steps', () => {
-    expect(tip(start)).toMatch(/square with a plus/);
+    expect(tip(start)).toMatch(/Choose a tower below/);
     expect(tip(start, false, 'pad-1')).toMatch(/Choose a tower/);
 
     const session = new GameSession(level);
     session.dispatch({ type: 'BUILD_TOWER', padId: 'pad-1', towerDefinitionId: 'archer' });
     session.advance(1 / 30);
     const built = toHudState(session.getSnapshot());
-    expect(tip(built)).toMatch(/Start wave 1/);
+    expect(tip(built)).toMatch(/Start for wave 1/);
 
     const fighting: HudState = { ...built, waveStatus: 'active' };
     expect(tip(fighting)).toMatch(/Sir Aldric/);

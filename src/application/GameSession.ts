@@ -8,10 +8,17 @@ import { GameEngine } from '@/engine/GameEngine';
 import { GameLoop } from '@/engine/GameLoop';
 import type { GameSnapshot } from '@/engine/snapshot';
 
+/** Lives lost to one kind of enemy. */
+export interface EnemyLeak {
+  readonly enemyId: string;
+  readonly livesLost: number;
+}
+
 /** One attempt at a level. Restarting creates a new session. */
 export class GameSession {
   private readonly engine: GameEngine;
   private readonly loop: GameLoop;
+  private readonly livesLost = new Map<string, number>();
   private pendingResult: LevelResult | null = null;
 
   constructor(private readonly level: LevelDefinition) {
@@ -33,6 +40,10 @@ export class GameSession {
     const snapshot = this.engine.getSnapshot();
     const events = this.engine.drainEvents();
     for (const event of events) {
+      if (event.type === 'EnemyEscaped') {
+        const previous = this.livesLost.get(event.definitionId) ?? 0;
+        this.livesLost.set(event.definitionId, previous + event.leakDamage);
+      }
       if (event.type === 'LevelWon') this.pendingResult = this.createResult('victory', snapshot);
       if (event.type === 'LevelLost') this.pendingResult = this.createResult('defeat', snapshot);
     }
@@ -44,6 +55,11 @@ export class GameSession {
     const result = this.pendingResult;
     this.pendingResult = null;
     return result;
+  }
+
+  /** Which enemies got through so far, in order of first escape. */
+  getLeaks(): EnemyLeak[] {
+    return Array.from(this.livesLost, ([enemyId, livesLost]) => ({ enemyId, livesLost }));
   }
 
   /** Pauses and drops partial frame time. The player must resume. */

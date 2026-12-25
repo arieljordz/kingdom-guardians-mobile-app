@@ -32,6 +32,7 @@ export function resolveDeaths(state: GameState, emit: EmitEvent): void {
     emit({
       type: 'EnemyDefeated',
       enemyId: enemy.id,
+      definitionId: enemy.definitionId,
       goldReward: enemy.goldReward,
       position: enemy.position,
     });

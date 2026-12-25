@@ -118,6 +118,20 @@ Do not add a backend or network dependency for core gameplay.
 - Provide loading, empty, disabled and error states.
 - Avoid excessive flashing, screen shake and particles.
 
+## UI/UX Development Standards
+
+Before implementing or modifying any screen, read:
+
+- docs/UI-UX-GUIDELINES.md
+- docs/01-GDD.md
+- docs/02-SRS.md
+
+All UI/UX work must follow the approved Kingdom Guardians design system.
+
+Do not implement generic interfaces. Preserve the battlefield-first layout,
+fantasy medieval visual identity, responsive landscape design,
+and reusable component architecture.
+
 ## Code quality
 
 - Prefer small, focused modules and explicit types.

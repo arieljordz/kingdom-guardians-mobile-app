@@ -13,19 +13,20 @@ interface TipContext {
 /** The next thing a new player should do, or null when there is nothing to teach. */
 export function getTutorialTip({ hud, selection, hasMovedHero }: TipContext): string | null {
   if (selection?.type === 'hero') return 'Now tap where Sir Aldric should go.';
+  if (selection?.type === 'tower') return 'Tap a glowing foundation to build here.';
   const selectedTower =
     selection?.type === 'pad' && hud.towers.some((tower) => tower.padId === selection.padId);
 
   if (hud.towers.length === 0) {
     return selection
       ? 'Choose a tower. Archers are a good start.'
-      : 'Tap a square with a plus to build a tower beside the road.';
+      : 'Choose a tower below, then tap a stone foundation beside the road.';
   }
   if (hud.waveStatus === 'waiting') {
-    return 'Build another tower if you can afford it, then press Start wave 1.';
+    return 'Build another tower if you can afford it, then press Start for wave 1.';
   }
   if (!hasMovedHero && hud.hero.health > 0) {
-    return 'Tap Sir Aldric on the right, then tap the road. He fights enemies near him.';
+    return 'Tap Sir Aldric below, then tap the road. He fights enemies near him.';
   }
   const canUpgrade = hud.towers.some((tower) => tower.upgrade && tower.upgrade.cost <= hud.gold);
   if (canUpgrade && hud.towers.every((tower) => tower.level === 1)) {
@@ -42,19 +43,25 @@ export function getBossTip(hud: HudState): string | null {
     : null;
 }
 
-/** Enemy types and totals of the wave that can be started next, or null during a wave. */
-export function getWavePreview(level: LevelDefinition, hud: HudState): string | null {
-  if (hud.waveStatus !== 'waiting' && hud.waveStatus !== 'countdown') return null;
+/** Enemy types and totals of the wave that can be started next. Empty during a wave. */
+export function getWaveEnemies(level: LevelDefinition, hud: HudState) {
+  if (hud.waveStatus !== 'waiting' && hud.waveStatus !== 'countdown') return [];
   const totals = new Map<string, number>();
   for (const { enemyId, count } of level.waves[hud.waveNumber - 1]?.groups ?? []) {
     totals.set(enemyId, (totals.get(enemyId) ?? 0) + count);
   }
   const { enemies } = getCatalog();
-  const parts = Array.from(totals, ([enemyId, count]) => {
-    const name = enemies.find(({ id }) => id === enemyId)?.name ?? enemyId;
-    return `${count} × ${name}`;
+  return Array.from(totals).flatMap(([enemyId, count]) => {
+    const enemy = enemies.find(({ id }) => id === enemyId);
+    return enemy ? { enemy, count } : [];
   });
-  return `Next wave: ${parts.join(', ')}`;
+}
+
+/** The next wave in words, for screen readers. */
+export function getWavePreview(level: LevelDefinition, hud: HudState): string | null {
+  const groups = getWaveEnemies(level, hud);
+  if (groups.length === 0) return null;
+  return `Next wave: ${groups.map(({ enemy, count }) => `${count} × ${enemy.name}`).join(', ')}`;
 }
 
 /** Every enemy in a level, in order of first appearance. */

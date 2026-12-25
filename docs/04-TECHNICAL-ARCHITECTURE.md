@@ -200,6 +200,14 @@ React Native Skia renders the battlefield:
 
 Render from immutable or safely copied snapshots. Avoid allocating large object graphs every frame. Reuse sprite/image resources and cap particle counts. Keep menus/HUD in regular React Native components.
 
+**Layout.** `battleLayout.ts` places the map. It compares two HUD arrangements, status along the top edge or stacked beside the map, and uses the one that shows the battle larger. Build pads, entrances and the tallest enemy of each level always stay clear of the controls. Narrow phones get compact controls and tablets get larger ones. Tips only use reserved HUD space.
+
+**Static and moving layers.** Terrain, roads and scenery are recorded once per level and screen size. Everything that moves is recorded once per frame.
+
+**Design system.** Screens take colors, type, spacing, sizes and pictures from `src/presentation/theme/` and are built from `src/presentation/components/`. Routes in `app/` only connect a URL to a screen in `src/presentation/screens/`.
+
+**Art.** `theme/assets.ts` lists every picture. `npm run generate:art` draws them, and replacing a PNG with one of the same proportions replaces the art. New towers, enemies, heroes and worlds need an entry there; tests check this.
+
 ### 10. Persistence
 
 SQLite repository layer:

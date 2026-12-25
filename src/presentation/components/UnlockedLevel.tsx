@@ -4,9 +4,10 @@ import { findLevel } from '@/content';
 import type { LevelDefinition } from '@/content/schemas/level';
 import { useProgressStore } from '@/store/progressStore';
 
-import { BodyText } from './BodyText';
-import { NotFound } from './NotFound';
-import { Screen } from './Screen';
+import { GameText } from './GameText';
+import { NotFound } from './layout/NotFound';
+import { Screen } from './layout/Screen';
+import { FantasyPanel } from './panels/FantasyPanel';
 
 interface UnlockedLevelProps {
   levelId: string;
@@ -21,7 +22,9 @@ export function UnlockedLevel({ levelId, children }: UnlockedLevelProps) {
   if (!isUnlocked) {
     return (
       <Screen title={level.name}>
-        <BodyText>This level is locked. Complete the level before it first.</BodyText>
+        <FantasyPanel>
+          <GameText>This level is locked. Complete the level before it first.</GameText>
+        </FantasyPanel>
       </Screen>
     );
   }

@@ -11,10 +11,16 @@ export type GameEvent =
   | {
       readonly type: 'EnemyDefeated';
       readonly enemyId: string;
+      readonly definitionId: string;
       readonly goldReward: number;
       readonly position: Vec2;
     }
-  | { readonly type: 'EnemyEscaped'; readonly enemyId: string; readonly leakDamage: number }
+  | {
+      readonly type: 'EnemyEscaped';
+      readonly enemyId: string;
+      readonly definitionId: string;
+      readonly leakDamage: number;
+    }
   | {
       readonly type: 'TowerBuilt';
       readonly towerId: string;

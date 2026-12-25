@@ -50,7 +50,8 @@
           "resizeMode": "contain",
           "backgroundColor": "#1F2A24"
         }
-      ]
+      ],
+      "expo-font"
     ],
     "experiments": {
       "typedRoutes": true

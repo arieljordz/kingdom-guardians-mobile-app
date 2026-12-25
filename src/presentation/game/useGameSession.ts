@@ -4,16 +4,18 @@ import { AppState } from 'react-native';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { playEventFeedback } from '@/application/audio';
-import { GameSession } from '@/application/GameSession';
+import { GameSession, type EnemyLeak } from '@/application/GameSession';
 import type { LevelDefinition } from '@/content/schemas/level';
 import type { LevelResult } from '@/domain/progression';
 import type { GameCommand } from '@/engine/commands';
-
+import { useBattlefieldStore } from '@/store/battlefieldStore';
 import { useSettingsStore } from '@/store/settingsStore';
 
+import type { BattleArt } from './battleArt';
 import { createBattlePainter } from './battlePicture';
 import { EffectLayer } from './effects';
 import { isSameHud, toHudState, type HudState } from './hud';
+import { getNotice } from './notices';
 
 const MS_PER_SECOND = 1000;
 
@@ -27,12 +29,15 @@ interface GameSessionView {
 /** Runs one attempt at a level for as long as the component is mounted. */
 export function useGameSession(
   level: LevelDefinition,
+  art: BattleArt,
   /** Called once when the level ends. Must be stable between renders. */
-  onFinished: (result: LevelResult) => void,
+  onFinished: (result: LevelResult, leaks: readonly EnemyLeak[]) => void,
 ): GameSessionView {
   const [session] = useState(() => new GameSession(level));
-  const [paintBattle] = useState(createBattlePainter);
-  const [firstPicture] = useState(() => paintBattle(session.getSnapshot(), [], false));
+  const [paintBattle] = useState(() => createBattlePainter(art));
+  const [firstPicture] = useState(() =>
+    paintBattle(session.getSnapshot(), [], { hasReducedEffects: false, isHeroSelected: false }),
+  );
   const battlePicture = useSharedValue(firstPicture);
   const [hud, setHud] = useState(() => toHudState(session.getSnapshot()));
 
@@ -49,20 +54,32 @@ export function useGameSession(
       previousTime = time;
       const { snapshot, events } = session.advance(delta);
       const { hasReducedEffects } = useSettingsStore.getState().settings;
+      const { selection, showNotice } = useBattlefieldStore.getState();
       playEventFeedback(events);
       if (!snapshot.isPaused) {
         effects.advance(delta);
-        effects.add(events, hasReducedEffects);
+        effects.add(
+          events,
+          hasReducedEffects,
+          (towerId) => snapshot.towers.find((tower) => tower.id === towerId)?.position,
+        );
       }
-      battlePicture.set(paintBattle(snapshot, effects.active, hasReducedEffects));
+      const notice = getNotice(events, level);
+      if (notice) showNotice(notice);
+      battlePicture.set(
+        paintBattle(snapshot, effects.active, {
+          hasReducedEffects,
+          isHeroSelected: selection?.type === 'hero',
+        }),
+      );
       const result = session.takeResult();
-      if (result) onFinished(result);
+      if (result) onFinished(result, session.getLeaks());
       const next = toHudState(snapshot);
       setHud((current) => (isSameHud(current, next) ? current : next));
       request = requestAnimationFrame(onFrame);
     });
     return () => cancelAnimationFrame(request);
-  }, [session, paintBattle, battlePicture, onFinished]);
+  }, [session, level, paintBattle, battlePicture, onFinished]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (status) => {

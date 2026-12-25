@@ -1,0 +1,132 @@
+import type { ImageSourcePropType } from 'react-native';
+
+/** Every picture in the game. Drawn by `npm run generate:art`; replace a file to replace its art. */
+type Picture = Extract<ImageSourcePropType, number>;
+
+export const icons = {
+  back: require('../../../assets/icons/back.png'),
+  check: require('../../../assets/icons/check.png'),
+  close: require('../../../assets/icons/close.png'),
+  cooldown: require('../../../assets/icons/cooldown.png'),
+  crown: require('../../../assets/icons/crown.png'),
+  damage: require('../../../assets/icons/damage.png'),
+  effects: require('../../../assets/icons/effects.png'),
+  enemies: require('../../../assets/icons/enemies.png'),
+  gold: require('../../../assets/icons/gold.png'),
+  home: require('../../../assets/icons/home.png'),
+  lives: require('../../../assets/icons/lives.png'),
+  lock: require('../../../assets/icons/lock.png'),
+  music: require('../../../assets/icons/music.png'),
+  pause: require('../../../assets/icons/pause.png'),
+  play: require('../../../assets/icons/play.png'),
+  rally: require('../../../assets/icons/rally.png'),
+  range: require('../../../assets/icons/range.png'),
+  restart: require('../../../assets/icons/restart.png'),
+  sell: require('../../../assets/icons/sell.png'),
+  settings: require('../../../assets/icons/settings.png'),
+  'shield-wall': require('../../../assets/icons/shield-wall.png'),
+  sound: require('../../../assets/icons/sound.png'),
+  star: require('../../../assets/icons/star.png'),
+  'star-empty': require('../../../assets/icons/star-empty.png'),
+  target: require('../../../assets/icons/target.png'),
+  upgrade: require('../../../assets/icons/upgrade.png'),
+  vibration: require('../../../assets/icons/vibration.png'),
+  warning: require('../../../assets/icons/warning.png'),
+  wave: require('../../../assets/icons/wave.png'),
+} satisfies Record<string, Picture>;
+
+export type IconName = keyof typeof icons;
+
+const abilityIcons: Record<string, IconName> = { 'shield-wall': 'shield-wall', rally: 'rally' };
+
+/** Content without its own art yet gets a plain sign instead of a crash. */
+export function getAbilityIcon(abilityId: string): IconName {
+  return abilityIcons[abilityId] ?? 'effects';
+}
+
+/** One picture per tower level. */
+export const towerArt: Record<string, readonly [Picture, Picture, Picture]> = {
+  archer: [
+    require('../../../assets/towers/archer/level-1.png'),
+    require('../../../assets/towers/archer/level-2.png'),
+    require('../../../assets/towers/archer/level-3.png'),
+  ],
+  mage: [
+    require('../../../assets/towers/mage/level-1.png'),
+    require('../../../assets/towers/mage/level-2.png'),
+    require('../../../assets/towers/mage/level-3.png'),
+  ],
+  cannon: [
+    require('../../../assets/towers/cannon/level-1.png'),
+    require('../../../assets/towers/cannon/level-2.png'),
+    require('../../../assets/towers/cannon/level-3.png'),
+  ],
+  frost: [
+    require('../../../assets/towers/frost/level-1.png'),
+    require('../../../assets/towers/frost/level-2.png'),
+    require('../../../assets/towers/frost/level-3.png'),
+  ],
+};
+
+export function getTowerArt(towerDefinitionId: string, level: number): Picture {
+  return towerArt[towerDefinitionId]?.[level - 1] ?? icons.warning;
+}
+
+export const enemyArt: Record<string, Picture> = {
+  goblin: require('../../../assets/enemies/goblin.png'),
+  skeleton: require('../../../assets/enemies/skeleton.png'),
+  orc: require('../../../assets/enemies/orc.png'),
+  troll: require('../../../assets/enemies/troll.png'),
+  'flying-monster': require('../../../assets/enemies/flying-monster.png'),
+  'forest-guardian': require('../../../assets/enemies/forest-guardian.png'),
+};
+
+export function getEnemyArt(enemyId: string): Picture {
+  return enemyArt[enemyId] ?? icons.enemies;
+}
+
+export const heroArt: Record<string, { readonly unit: Picture; readonly portrait: Picture }> = {
+  'sir-aldric': {
+    unit: require('../../../assets/heroes/sir-aldric/unit.png'),
+    portrait: require('../../../assets/heroes/sir-aldric/portrait.png'),
+  },
+};
+
+export function getHeroPortrait(heroId: string): Picture {
+  return heroArt[heroId]?.portrait ?? icons.crown;
+}
+
+export const scenery = {
+  tree: require('../../../assets/scenery/tree.png'),
+  pine: require('../../../assets/scenery/pine.png'),
+  bush: require('../../../assets/scenery/bush.png'),
+  rock: require('../../../assets/scenery/rock.png'),
+  mushrooms: require('../../../assets/scenery/mushrooms.png'),
+  flowers: require('../../../assets/scenery/flowers.png'),
+  tuft: require('../../../assets/scenery/tuft.png'),
+  cave: require('../../../assets/scenery/cave.png'),
+  gate: require('../../../assets/scenery/gate.png'),
+  pad: require('../../../assets/scenery/pad.png'),
+  'pad-open': require('../../../assets/scenery/pad-open.png'),
+} satisfies Record<string, Picture>;
+
+export type SceneryId = keyof typeof scenery;
+
+export const backgrounds = {
+  mainMenu: require('../../../assets/backgrounds/main-menu/castle.png'),
+  campaignMap: require('../../../assets/backgrounds/enchanted-forest/map.png'),
+} satisfies Record<string, Picture>;
+
+export const worldCards: Record<string, Picture> = {
+  'enchanted-forest': require('../../../assets/backgrounds/enchanted-forest/card.png'),
+  'desert-kingdom': require('../../../assets/backgrounds/desert-kingdom/card.png'),
+  'frozen-mountains': require('../../../assets/backgrounds/frozen-mountains/card.png'),
+  'volcanic-fortress': require('../../../assets/backgrounds/volcanic-fortress/card.png'),
+};
+
+export function getWorldCard(worldId: string): Picture {
+  return worldCards[worldId] ?? backgrounds.mainMenu;
+}
+
+export const crest: Picture = require('../../../assets/splash-icon.png');
+export const woodTexture: Picture = require('../../../assets/ui/panels/wood.png');

@@ -5,6 +5,8 @@ export const twinRoads: LevelDefinition = {
   id: 'twin-roads',
   name: 'Twin Roads',
   briefing: 'Two roads meet at the old shrine, and trolls have been seen on both.',
+  strategy:
+    'Both roads join in the middle. Slow the trolls there with Frost and hit them with Mages.',
   startingGold: 480,
   startingLives: 20,
   sellRefundFraction: 0.6,

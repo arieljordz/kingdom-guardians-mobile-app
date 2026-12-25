@@ -18,7 +18,8 @@
 7. `07-DEVELOPMENT-ROADMAP.md` — Phased implementation plan
 8. `08-TESTING-STRATEGY.md` — QA strategy and test cases
 9. `09-QA-REPORT.md` — Phase 6 test results, defects and open device checks
-10. `CLAUDE.md` — Project-level Claude Code instructions
+10. `UI-UX-GUIDELINES.md` — Visual identity, layout and interface rules
+11. `CLAUDE.md` — Project-level Claude Code instructions
 
 ## Approved design decisions
 
@@ -58,6 +59,7 @@ Requires Node 22, JDK 17 and the Android SDK. iOS builds need macOS or a cloud b
 | `npm run lint` | ESLint, including the domain/engine import boundary |
 | `npm test` | Jest tests |
 | `npm run format` | Format code with Prettier |
+| `npm run generate:art` | Redraw every picture in the game from `scripts/art/`. Overwrites hand-made replacements |
 | `npm run generate:audio` | Recreate every sound and music file from `scripts/generate-audio.js` |
 | `npm run generate:icons` | Redraw the app icon, splash image and store icon |
 | `npm run generate:licenses` | Refresh the licenses on the Credits screen after changing packages |

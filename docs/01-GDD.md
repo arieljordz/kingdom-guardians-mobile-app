@@ -37,8 +37,9 @@ Kingdom Guardians is a mobile-first, offline, single-player tower defense game. 
 
 ### 4. Controls
 
-- Tap an empty build pad to open the tower selection panel.
-- Tap a tower card to build if the player has enough gold.
+- Tower cards are always visible at the bottom of the screen.
+- Tap a tower card, then a glowing build pad. Tapping the pad first and then the card also works.
+- Tapping something unaffordable says how much gold is missing.
 - Tap an existing tower to open upgrade, sell and targeting options.
 - Tap the hero portrait to select the hero; tap a valid map position to issue a move command if hero movement is enabled for that level.
 - Tap an ability icon to activate it; if it requires a target, tap the target area.
@@ -162,8 +163,8 @@ If an enemy reaches the exit, kingdom lives decrease by its leak damage. At zero
 ### 13. UI screens
 
 1. Splash/loading.
-2. Main menu: Campaign, Settings, Credits.
-3. World selection.
+2. Main menu: Continue (after the first battle), Campaign, Settings, Credits.
+3. World selection. Worlds planned for later are shown as locked.
 4. Level selection with lock/completion/star states.
 5. Pre-level briefing.
 6. Gameplay HUD.

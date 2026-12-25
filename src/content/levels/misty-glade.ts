@@ -5,6 +5,7 @@ export const mistyGlade: LevelDefinition = {
   id: 'misty-glade',
   name: 'Misty Glade',
   briefing: 'Winged beasts ride the mist and ignore the road. Cannons cannot reach them.',
+  strategy: 'Keep Archers or Mages near the middle, where the flying path crosses the road.',
   startingGold: 400,
   startingLives: 20,
   sellRefundFraction: 0.6,

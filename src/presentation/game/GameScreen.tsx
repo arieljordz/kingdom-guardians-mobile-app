@@ -1,42 +1,67 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { BackHandler, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { findLevel, getCampaignOrder, getCatalog } from '@/content';
+import { getCampaignOrder, getCatalog } from '@/content';
 import type { LevelDefinition } from '@/content/schemas/level';
 import { getNextLevelId } from '@/domain/progression';
-import type { GameCommand } from '@/engine/commands';
 import type { Vec2 } from '@/engine/math/geometry';
-import { GameButton } from '@/presentation/components/GameButton';
-import { colors, MAX_HUD_FONT_SCALE, MIN_TOUCH_SIZE, spacing } from '@/presentation/theme/theme';
+import { GameText } from '@/presentation/components/GameText';
+import { PrimaryButton } from '@/presentation/components/buttons/PrimaryButton';
+import { SecondaryButton } from '@/presentation/components/buttons/SecondaryButton';
+import { FantasyPanel } from '@/presentation/components/panels/FantasyPanel';
+import { colors, spacing } from '@/presentation/theme';
 import { useBattlefieldStore } from '@/store/battlefieldStore';
 import { useProgressStore } from '@/store/progressStore';
+import { useSettingsStore } from '@/store/settingsStore';
 
-import { Battlefield } from './Battlefield';
-import { getBuildOptions } from './buildOptions';
-import { BuildPanel } from './BuildPanel';
-import { PauseOverlay, ResultOverlay } from './GameOverlay';
-import { HeroControls } from './HeroControls';
-import { getStartWaveLabel, type HudState } from './hud';
-import { TipBanner } from './TipBanner';
-import { getBossTip, getTutorialTip, getWavePreview } from './tips';
-import { TowerPanel } from './TowerPanel';
+import { useBattleArt, type BattleArt } from './battleArt';
+import { BattlefieldCanvas } from './BattlefieldCanvas';
+import { createBattleLayout, getContentRows } from './battleLayout';
+import { getBuildOptions, getOpenPadIds } from './buildOptions';
+import { GameHUD } from './GameHUD';
+import { GameResultOverlay } from './GameResultOverlay';
+import { createHint } from './notices';
+import { PauseOverlay } from './PauseOverlay';
 import { useGameSession } from './useGameSession';
 import { useSaveResult } from './useSaveResult';
 
-/** Pads below this height get their panel at the top, so the panel never covers the pad. */
-const LOWER_HALF = 0.5;
-
 export function GameScreen({ level }: { level: LevelDefinition }) {
+  const router = useRouter();
   const [attempt, setAttempt] = useState(1);
   const isCompleted = useProgressStore((state) => state.levels.get(level.id)?.isCompleted ?? false);
   const [areTipsHidden, setAreTipsHidden] = useState(!level.hasTutorial || isCompleted);
+  const { art, hasFailed, retry } = useBattleArt();
+
+  if (!art) {
+    return (
+      <View style={[styles.root, styles.center]}>
+        {hasFailed ? (
+          <FantasyPanel contentStyle={styles.problem}>
+            <GameText>The battlefield could not be loaded.</GameText>
+            <PrimaryButton label="Try again" icon="restart" onPress={retry} />
+            <SecondaryButton label="Leave" onPress={() => router.replace('/')} />
+          </FantasyPanel>
+        ) : (
+          <>
+            <ActivityIndicator
+              accessibilityLabel="Loading"
+              color={colors.accent.goldLight}
+              size="large"
+            />
+            <GameText>Preparing {level.name}</GameText>
+          </>
+        )}
+      </View>
+    );
+  }
   return (
     <GameAttempt
       key={`${level.id}-${attempt}`}
       level={level}
+      art={art}
       onHideTips={areTipsHidden ? null : () => setAreTipsHidden(true)}
       onRestart={() => setAttempt((current) => current + 1)}
     />
@@ -45,31 +70,32 @@ export function GameScreen({ level }: { level: LevelDefinition }) {
 
 interface GameAttemptProps {
   level: LevelDefinition;
+  art: BattleArt;
   /** Null when tutorial tips are off. */
   onHideTips: (() => void) | null;
   onRestart: () => void;
 }
 
-function GameAttempt({ level, onHideTips, onRestart }: GameAttemptProps) {
+function GameAttempt({ level, art, onHideTips, onRestart }: GameAttemptProps) {
   const router = useRouter();
-  const { finished, save } = useSaveResult();
-  const { hud, battlePicture, dispatch } = useGameSession(level, save);
-  const nextLevelId = getNextLevelId(getCampaignOrder(), level.id);
-  const selection = useBattlefieldStore((state) => state.selection);
-  const select = useBattlefieldStore((state) => state.select);
-  const isHeroSelected = selection?.type === 'hero' && hud.hero.health > 0;
-  const selectedPadId = selection?.type === 'pad' ? selection.padId : null;
-  const hero = getCatalog().heroes.find(({ id }) => id === level.hero.heroId);
-  const startWaveLabel = getStartWaveLabel(hud);
+  const safeArea = useSafeAreaInsets();
+  const [size, setSize] = useState({ width: 0, height: 0 });
   const [hasMovedHero, setHasMovedHero] = useState(false);
-  const isWide = useWindowDimensions().width >= WIDE_SCREEN;
+  const { finished, save, retrySave } = useSaveResult();
+  const { hud, battlePicture, dispatch } = useGameSession(level, art, save);
+  const { selection, select, showNotice, reset } = useBattlefieldStore();
+  const hasReducedEffects = useSettingsStore((state) => state.settings.hasReducedEffects);
+  const { top, right, bottom, left } = safeArea;
+  const layout = useMemo(
+    () => createBattleLayout(size, { top, right, bottom, left }, getContentRows(level)),
+    [size, top, right, bottom, left, level],
+  );
+  const openPadIds = useMemo(
+    () => getOpenPadIds(level.buildPads, hud.towers, selection),
+    [level, hud.towers, selection],
+  );
 
-  const bossTip = getBossTip(hud);
-  const tutorialTip = onHideTips ? getTutorialTip({ hud, selection, hasMovedHero }) : null;
-  const selectedPad = level.buildPads.find(({ id }) => id === selectedPadId);
-  const isPanelAtTop = selectedPad !== undefined && selectedPad.position.y > LOWER_HALF;
-
-  useEffect(() => () => select(null), [select]);
+  useEffect(() => reset, [reset]);
 
   // Back opens or closes the pause menu, so a battle is never lost by accident.
   const { isPaused } = hud;
@@ -83,84 +109,116 @@ function GameAttempt({ level, onHideTips, onRestart }: GameAttemptProps) {
     return () => subscription.remove();
   }, [dispatch, isFinished, isPaused]);
 
-  const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  const build = (padId: string, towerDefinitionId: string) => {
+    const pad = level.buildPads.find(({ id }) => id === padId);
+    const option = getBuildOptions(getCatalog().towers, hud.gold, pad?.allowedTowerIds).find(
+      ({ tower }) => tower.id === towerDefinitionId,
+    );
+    if (option && option.missingGold > 0) {
+      showNotice(createHint(`Need ${option.missingGold} more gold for ${option.tower.name}`));
+      return;
+    }
+    // The engine checks everything again and reports anything it refuses.
+    dispatch({ type: 'BUILD_TOWER', padId, towerDefinitionId });
+    select(null);
+  };
 
+  // Taps read the current selection, because a quick second tap can come before the next render.
   const handleTap = (position: Vec2, padId: string | null) => {
-    if (isHeroSelected) {
+    const { selection } = useBattlefieldStore.getState();
+    if (selection?.type === 'hero' && hud.hero.health > 0) {
       dispatch({ type: 'MOVE_HERO', destination: position });
       setHasMovedHero(true);
       select(null);
       return;
     }
+    const hasTower = hud.towers.some((tower) => tower.padId === padId);
+    if (selection?.type === 'tower' && padId !== null && !hasTower) {
+      build(padId, selection.towerDefinitionId);
+      return;
+    }
     select(padId === null ? null : { type: 'pad', padId });
   };
 
+  const handleChooseTower = (towerDefinitionId: string) => {
+    const { selection } = useBattlefieldStore.getState();
+    const isEmptyPad =
+      selection?.type === 'pad' && !hud.towers.some((tower) => tower.padId === selection.padId);
+    if (isEmptyPad) {
+      build(selection.padId, towerDefinitionId);
+      return;
+    }
+    const isSame = selection?.type === 'tower' && selection.towerDefinitionId === towerDefinitionId;
+    select(isSame ? null : { type: 'tower', towerDefinitionId });
+  };
+
+  const goToCampaign = () => (router.canGoBack() ? router.back() : router.replace('/campaign'));
+  const nextLevelId = getNextLevelId(getCampaignOrder(), level.id);
+
+  const handleLayout = useCallback(
+    ({ nativeEvent }: { nativeEvent: { layout: { width: number; height: number } } }) => {
+      const { width, height } = nativeEvent.layout;
+      setSize({ width, height });
+    },
+    [],
+  );
+
   return (
-    <SafeAreaView style={styles.root}>
+    <View style={styles.root} onLayout={handleLayout}>
       {!isPaused && !isFinished && <KeepScreenOn />}
-      <TopBar hud={hud} dispatch={dispatch} />
-      <View style={styles.main}>
-        <View style={styles.field}>
-          <Battlefield
+      {layout && (
+        <>
+          <BattlefieldCanvas
             level={level}
+            art={art}
+            size={size}
+            viewport={layout.viewport}
             battlePicture={battlePicture}
             towers={hud.towers}
-            selectedPadId={selectedPadId}
+            selectedPadId={selection?.type === 'pad' ? selection.padId : null}
+            openPadIds={openPadIds}
+            hasReducedEffects={hasReducedEffects}
             onTap={handleTap}
           />
-          {selectedPadId !== null && (
-            <PadControls level={level} padId={selectedPadId} hud={hud} dispatch={dispatch} />
-          )}
-          <TipBanner
-            tip={bossTip ?? tutorialTip}
-            preview={selectedPad ? null : getWavePreview(level, hud)}
-            isUrgent={bossTip !== null}
-            placement={isPanelAtTop ? 'bottom' : 'top'}
-            onHideTips={tutorialTip && !bossTip ? onHideTips : null}
+          <GameHUD
+            level={level}
+            hud={hud}
+            layout={layout}
+            hasMovedHero={hasMovedHero}
+            dispatch={dispatch}
+            onChooseTower={handleChooseTower}
+            hasTips={onHideTips !== null}
           />
-        </View>
-        <ScrollView
-          style={[styles.sidebar, isWide && styles.wideSidebar]}
-          contentContainerStyle={styles.sidebarContent}
-        >
-          <View style={styles.startWave}>
-            {startWaveLabel && (
-              <GameButton label={startWaveLabel} onPress={() => dispatch({ type: 'START_WAVE' })} />
-            )}
-          </View>
-          {hero && (
-            <HeroControls
-              definition={hero}
-              hero={hud.hero}
-              canMove={level.hero.canMove}
-              isSelected={isHeroSelected}
-              onToggleSelected={() => select(isHeroSelected ? null : { type: 'hero' })}
-              onUseAbility={(abilityId) => dispatch({ type: 'ACTIVATE_HERO_ABILITY', abilityId })}
-            />
-          )}
-        </ScrollView>
-      </View>
+        </>
+      )}
       {finished && (
-        <ResultOverlay
+        <GameResultOverlay
+          level={level}
           finished={finished}
-          nextLevelName={nextLevelId ? findLevel(nextLevelId)?.name : undefined}
-          onRetrySave={() => save(finished.result)}
-          onNextLevel={() => {
-            if (!nextLevelId) return;
-            router.replace({ pathname: '/briefing/[levelId]', params: { levelId: nextLevelId } });
-          }}
+          onRetrySave={retrySave}
+          onNextLevel={
+            nextLevelId
+              ? () =>
+                  router.replace({
+                    pathname: '/briefing/[levelId]',
+                    params: { levelId: nextLevelId },
+                  })
+              : null
+          }
           onRestart={onRestart}
-          onLeave={leave}
+          onLeave={goToCampaign}
         />
       )}
       {!finished && hud.isPaused && (
         <PauseOverlay
+          levelName={level.name}
+          onHideTips={onHideTips}
           onResume={() => dispatch({ type: 'RESUME' })}
           onRestart={onRestart}
-          onLeave={leave}
+          onLeave={() => router.dismissTo('/')}
         />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -170,97 +228,13 @@ function KeepScreenOn() {
   return null;
 }
 
-interface ControlProps {
-  hud: HudState;
-  dispatch: (command: GameCommand) => void;
-}
-
-function TopBar({ hud, dispatch }: ControlProps) {
-  return (
-    <View style={styles.topBar}>
-      <GameButton label="Pause" variant="secondary" onPress={() => dispatch({ type: 'PAUSE' })} />
-      <GameButton
-        label={`Speed ${hud.speed}x`}
-        variant="secondary"
-        onPress={() => dispatch({ type: 'SET_SPEED', speed: hud.speed === 1 ? 2 : 1 })}
-      />
-      <Text maxFontSizeMultiplier={MAX_HUD_FONT_SCALE} style={styles.stat}>
-        Wave {hud.waveNumber}/{hud.totalWaves}
-      </Text>
-      <Text maxFontSizeMultiplier={MAX_HUD_FONT_SCALE} style={styles.stat}>
-        Enemies {hud.enemiesRemaining}
-      </Text>
-      <View style={styles.spacer} />
-      <Text maxFontSizeMultiplier={MAX_HUD_FONT_SCALE} style={styles.stat}>
-        Gold {hud.gold}
-      </Text>
-      <Text maxFontSizeMultiplier={MAX_HUD_FONT_SCALE} style={styles.stat}>
-        Lives {hud.lives}
-      </Text>
-    </View>
-  );
-}
-
-interface PadControlsProps extends ControlProps {
-  level: LevelDefinition;
-  padId: string;
-}
-
-/** Build choices for an empty pad, or the controls of the tower standing on it. */
-function PadControls({ level, padId, hud, dispatch }: PadControlsProps) {
-  const pad = level.buildPads.find(({ id }) => id === padId);
-  if (!pad) return null;
-  const { towers } = getCatalog();
-  const tower = hud.towers.find((candidate) => candidate.padId === padId);
-  const placement = pad.position.y > LOWER_HALF ? styles.panelTop : styles.panelBottom;
-
-  return (
-    <View pointerEvents="box-none" style={[styles.panel, placement]}>
-      {tower ? (
-        <TowerPanel
-          key={tower.id}
-          name={towers.find(({ id }) => id === tower.definitionId)?.name ?? 'Tower'}
-          tower={tower}
-          gold={hud.gold}
-          onUpgrade={() => dispatch({ type: 'UPGRADE_TOWER', towerId: tower.id })}
-          onSell={() => dispatch({ type: 'SELL_TOWER', towerId: tower.id })}
-          onSetTargeting={(targeting) =>
-            dispatch({ type: 'SET_TOWER_TARGETING', towerId: tower.id, targeting })
-          }
-        />
-      ) : (
-        <BuildPanel
-          options={getBuildOptions(towers, hud.gold, pad.allowedTowerIds)}
-          onBuild={(towerDefinitionId) =>
-            dispatch({ type: 'BUILD_TOWER', padId, towerDefinitionId })
-          }
-        />
-      )}
-    </View>
-  );
-}
-
-const SIDEBAR_WIDTH = 104;
-const WIDE_SIDEBAR_WIDTH = 150;
-/** Tablets and other screens with room for larger side controls. */
-const WIDE_SCREEN = 1000;
-
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
-  topBar: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.sm },
-  spacer: { flex: 1 },
-  stat: { color: colors.text, fontSize: 16, fontWeight: '700' },
-  main: { flex: 1, flexDirection: 'row' },
-  field: { flex: 1 },
-  sidebar: { width: SIDEBAR_WIDTH, flexGrow: 0, flexShrink: 0 },
-  wideSidebar: { width: WIDE_SIDEBAR_WIDTH },
-  sidebarContent: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    paddingBottom: spacing.sm,
+  root: { flex: 1, backgroundColor: colors.battlefield.grass },
+  center: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    backgroundColor: colors.background.deep,
   },
-  startWave: { minHeight: MIN_TOUCH_SIZE },
-  panel: { position: 'absolute', left: spacing.sm, right: spacing.sm, flexDirection: 'row' },
-  panelTop: { top: spacing.sm },
-  panelBottom: { bottom: spacing.sm },
+  problem: { gap: spacing.md },
 });

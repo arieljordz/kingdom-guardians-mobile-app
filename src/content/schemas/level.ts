@@ -44,6 +44,8 @@ const waveSchema = z.strictObject({
 export const levelSchema = z.strictObject({
   ...contentBase,
   briefing: z.string().min(1),
+  /** Advice shown before the battle. */
+  strategy: z.string().min(1).optional(),
   /** Shows step-by-step tips until the level is completed. */
   hasTutorial: z.boolean().optional(),
   startingGold: nonNegativeInt,

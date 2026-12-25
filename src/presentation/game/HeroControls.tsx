@@ -1,8 +1,14 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import type { HeroDefinition } from '@/content/schemas/hero';
-import { colors, MAX_HUD_FONT_SCALE, MIN_TOUCH_SIZE, spacing } from '@/presentation/theme/theme';
+import { GameText } from '@/presentation/components/GameText';
+import { AbilityButton } from '@/presentation/components/buttons/AbilityButton';
+import { PressableScale } from '@/presentation/components/buttons/PressableScale';
+import { FantasyPanel } from '@/presentation/components/panels/FantasyPanel';
+import { ProgressBar } from '@/presentation/components/progress/ProgressBar';
+import { borderWidth, colors, getHeroPortrait, radius, spacing } from '@/presentation/theme';
 
+import type { ControlSize } from './battleLayout';
 import type { HudState } from './hud';
 
 interface HeroControlsProps {
@@ -10,106 +16,88 @@ interface HeroControlsProps {
   hero: HudState['hero'];
   canMove: boolean;
   isSelected: boolean;
+  controlSize: ControlSize;
   onToggleSelected: () => void;
   onUseAbility: (abilityId: string) => void;
 }
+
+const SIZES: Record<ControlSize, number> = { compact: 50, regular: 56, large: 74 };
 
 export function HeroControls({
   definition,
   hero,
   canMove,
   isSelected,
+  controlSize,
   onToggleSelected,
   onUseAbility,
 }: HeroControlsProps) {
   const isDefeated = hero.health === 0;
+  const size = SIZES[controlSize];
   const status = isDefeated
-    ? `Back in ${hero.respawnSeconds}s`
-    : `Health ${hero.health}/${hero.maxHealth}`;
+    ? `Back in ${hero.respawnSeconds} seconds`
+    : `Health ${hero.health} of ${hero.maxHealth}`;
 
   return (
-    <>
-      <ControlButton
-        title={definition.name}
-        status={isSelected ? 'Tap the map' : status}
-        accessibilityLabel={`${definition.name}. ${status}. Select to move.`}
+    <FantasyPanel isCompact contentStyle={styles.row}>
+      <PressableScale
+        accessibilityLabel={`${definition.name}. ${status}.`}
+        accessibilityHint={canMove ? 'Selects the hero, then tap the map to move' : undefined}
+        accessibilityState={{ selected: isSelected }}
         disabled={isDefeated || !canMove}
-        isSelected={isSelected}
         onPress={onToggleSelected}
-      />
-      {definition.abilities.map((ability) => {
-        const cooldown = hero.abilities.find(({ id }) => id === ability.id)?.cooldownSeconds ?? 0;
-        const abilityStatus = cooldown > 0 ? `Wait ${cooldown}s` : 'Ready';
-        return (
-          <ControlButton
-            key={ability.id}
-            title={ability.name}
-            status={abilityStatus}
-            accessibilityLabel={`${ability.name}. ${abilityStatus}. ${ability.description}`}
-            disabled={isDefeated || cooldown > 0}
-            onPress={() => onUseAbility(ability.id)}
-          />
-        );
-      })}
-    </>
-  );
-}
-
-interface ControlButtonProps {
-  title: string;
-  status: string;
-  accessibilityLabel: string;
-  disabled: boolean;
-  isSelected?: boolean;
-  onPress: () => void;
-}
-
-function ControlButton({
-  title,
-  status,
-  accessibilityLabel,
-  disabled,
-  isSelected = false,
-  onPress,
-}: ControlButtonProps) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled, selected: isSelected }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        disabled && styles.disabled,
-        isSelected && styles.selected,
-        pressed && styles.pressed,
-      ]}
-    >
-      <Text maxFontSizeMultiplier={MAX_HUD_FONT_SCALE} style={styles.title}>
-        {title}
-      </Text>
-      <Text maxFontSizeMultiplier={MAX_HUD_FONT_SCALE} style={styles.status}>
-        {status}
-      </Text>
-    </Pressable>
+        style={{
+          ...styles.portrait,
+          width: size,
+          height: size,
+          ...(isSelected && styles.selected),
+        }}
+      >
+        <Image
+          accessible={false}
+          source={getHeroPortrait(definition.id)}
+          style={[styles.picture, isDefeated && styles.defeated]}
+        />
+        {isDefeated ? (
+          <View style={styles.timer}>
+            <GameText isHud isOnArt variant="counter" tone="primary">
+              {hero.respawnSeconds}
+            </GameText>
+          </View>
+        ) : (
+          <View style={styles.health}>
+            <ProgressBar tone="health" value={hero.health / hero.maxHealth} height={9} />
+          </View>
+        )}
+      </PressableScale>
+      {definition.abilities.map((ability) => (
+        <AbilityButton
+          key={ability.id}
+          abilityId={ability.id}
+          name={ability.name}
+          description={ability.description}
+          cooldownSeconds={hero.abilities.find(({ id }) => id === ability.id)?.cooldownSeconds ?? 0}
+          totalCooldownSeconds={ability.cooldownSeconds}
+          isBlocked={isDefeated}
+          size={size}
+          onPress={() => onUseAbility(ability.id)}
+        />
+      ))}
+    </FantasyPanel>
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
-    minHeight: MIN_TOUCH_SIZE,
-    paddingHorizontal: spacing.sm / 2,
-    borderRadius: 8,
-    borderWidth: 2,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.surface,
+  row: { flexDirection: 'row', gap: spacing.xs, padding: 2 },
+  portrait: {
+    borderRadius: radius.sm,
+    borderWidth: borderWidth.regular,
+    borderColor: colors.border.ink,
+    overflow: 'hidden',
   },
-  disabled: { borderStyle: 'dashed', opacity: 0.65 },
-  selected: { borderColor: colors.accent, borderWidth: 4 },
-  pressed: { opacity: 0.7 },
-  title: { color: colors.text, fontSize: 14, fontWeight: '700', textAlign: 'center' },
-  status: { color: colors.textMuted, fontSize: 12, textAlign: 'center' },
+  selected: { borderWidth: borderWidth.thick, borderColor: colors.accent.goldLight },
+  picture: { width: '100%', height: '100%', resizeMode: 'cover' },
+  defeated: { opacity: 0.35 },
+  health: { position: 'absolute', left: 3, right: 3, bottom: 3 },
+  timer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });

@@ -42,7 +42,12 @@ export function resolveEscapes(state: GameState, emit: EmitEvent): void {
   for (const enemy of state.enemies.values()) {
     if (enemy.distanceTravelled < enemy.routeLength) continue;
     state.enemies.delete(enemy.id);
-    emit({ type: 'EnemyEscaped', enemyId: enemy.id, leakDamage: enemy.leakDamage });
+    emit({
+      type: 'EnemyEscaped',
+      enemyId: enemy.id,
+      definitionId: enemy.definitionId,
+      leakDamage: enemy.leakDamage,
+    });
     if (state.lives === 0) continue;
     state.lives = Math.max(state.lives - enemy.leakDamage, 0);
     emit({ type: 'LifeChanged', lives: state.lives });

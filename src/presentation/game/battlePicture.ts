@@ -2,6 +2,7 @@ import {
   createPicture,
   PaintStyle,
   Skia,
+  StrokeCap,
   type SkCanvas,
   type SkPaint,
   type SkPath,
@@ -9,59 +10,83 @@ import {
 } from '@shopify/react-native-skia';
 
 import { MAP_HEIGHT, MAP_WIDTH } from '@/engine/math/viewport';
-import type { GameSnapshot, HeroSnapshot } from '@/engine/snapshot';
+import type { EnemySnapshot, GameSnapshot, HeroSnapshot } from '@/engine/snapshot';
+import { colors } from '@/presentation/theme';
 
-import { colors } from '@/presentation/theme/theme';
-
-import { TOWER_RADIUS } from './battlefieldLayout';
+import type { BattleArt } from './battleArt';
+import { getEnemyWidth, TOWER_BODY_OFFSET, TOWER_RADIUS } from './battlefieldLayout';
 import type { Effect } from './effects';
-import { getTowerLook } from './towerLooks';
+import { ANCHORS, createSprite, drawSprite, type Sprite } from './sprites';
+import { getTowerColor } from './towerLooks';
 
-/** Each enemy has its own shape as well as color, so color is never the only cue. */
-const ENEMY_LOOKS: Record<string, { sides: number; radius: number; color: string }> = {
-  goblin: { sides: 3, radius: 24, color: '#3F7D20' },
-  skeleton: { sides: 4, radius: 22, color: '#EDE6D6' },
-  orc: { sides: 5, radius: 28, color: '#8C4A2F' },
-  troll: { sides: 6, radius: 36, color: '#5B6C8F' },
-  'flying-monster': { sides: 8, radius: 22, color: '#8E4FA8' },
-  'forest-guardian': { sides: 10, radius: 52, color: '#1E5945' },
-};
-const FALLBACK_LOOK = { sides: 12, radius: 24, color: '#B3261E' };
+const HERO_WIDTH = 112;
+const UNKNOWN_ENEMY_RADIUS = 25;
 
-const HEALTH_BAR = { width: 48, height: 7, gap: 10 };
-const SLOW_RING_GAP = 9;
-const HOLD_FRAME_GAP = 8;
-const BOOST_RING_GAP = 14;
+const HEALTH_BAR = { width: 54, height: 9, border: 2 };
+const FEET = { widthShare: 0.36, heightShare: 0.13 };
 const PROJECTILE_RADIUS = 9;
-const HERO_RADIUS = 26;
-/** A sword, centered on 0,0. */
-const HERO_SYMBOL = 'M 0 16 V -16 M -9 6 H 9';
-const DESTINATION_SYMBOL = 'M -12 -12 L 12 12 M -12 12 L 12 -12';
-
-/** How far enemies bounce as they walk. Based on position, so held enemies stand still. */
-const STEP_BOUNCE = { height: 4, strideLength: 11 };
+const ARROW_LENGTH = 30;
+const DESTINATION_SYMBOL = 'M -12 -9 L 12 9 M -12 9 L 12 -9';
+const HOLD_SYMBOL = 'M -8 0 V -10 C -8 -22 8 -22 8 -10 V 0 M -12 0 H 12 V 16 H -12 Z';
 const STUNNED_SYMBOL = 'M -20 -20 L 20 20 M -20 20 L 20 -20';
+
+/** How far units bounce as they walk. Based on position, so held enemies stand still. */
+const STEP_BOUNCE = { height: 5, strideLength: 11 };
 const BURST_DOTS = 7;
 const BURST_DOT_RADIUS = 6;
+
+export interface PaintOptions {
+  readonly hasReducedEffects: boolean;
+  readonly isHeroSelected: boolean;
+}
 
 export type BattlePainter = (
   battle: GameSnapshot,
   effects: readonly Effect[],
-  hasReducedEffects: boolean,
+  options: PaintOptions,
 ) => SkPicture;
+
+/** Remembers which way things move, because snapshots only hold positions. */
+class Headings {
+  private readonly entries = new Map<
+    string,
+    { x: number; y: number; angle: number; isFacingLeft: boolean; frame: number }
+  >();
+  private frame = 0;
+
+  startFrame(): void {
+    this.frame++;
+  }
+
+  update(id: string, x: number, y: number) {
+    let entry = this.entries.get(id);
+    if (!entry) {
+      entry = { x, y, angle: 0, isFacingLeft: false, frame: this.frame };
+      this.entries.set(id, entry);
+    }
+    const dx = x - entry.x;
+    const dy = y - entry.y;
+    if (dx !== 0 || dy !== 0) entry.angle = Math.atan2(dy, dx);
+    // Vertical roads keep the last direction.
+    if (Math.abs(dx) > Math.abs(dy)) entry.isFacingLeft = dx < 0;
+    entry.x = x;
+    entry.y = y;
+    entry.frame = this.frame;
+    return entry;
+  }
+
+  /** Forgets everything that was not drawn this frame. */
+  endFrame(): void {
+    for (const [id, entry] of this.entries) {
+      if (entry.frame !== this.frame) this.entries.delete(id);
+    }
+  }
+}
 
 function parsePath(svg: string): SkPath {
   const path = Skia.Path.MakeFromSVGString(svg);
   if (!path) throw new Error(`Invalid shape "${svg}"`);
   return path;
-}
-
-function polygonPath(sides: number, radius: number): SkPath {
-  const points = Array.from({ length: sides }, (_, index) => {
-    const angle = (index / sides) * Math.PI * 2 - Math.PI / 2;
-    return `${Math.cos(angle) * radius} ${Math.sin(angle) * radius}`;
-  });
-  return parsePath(`M ${points.join(' L ')} Z`);
 }
 
 function fillPaint(color: string): SkPaint {
@@ -75,65 +100,172 @@ function strokePaint(color: string, width: number): SkPaint {
   const paint = fillPaint(color);
   paint.setStyle(PaintStyle.Stroke);
   paint.setStrokeWidth(width);
+  paint.setStrokeCap(StrokeCap.Round);
   return paint;
 }
 
-function createSprite(look: { sides: number; radius: number; color: string }) {
-  return {
-    path: polygonPath(look.sides, look.radius),
-    fill: fillPaint(look.color),
-    radius: look.radius,
-  };
-}
-
-/** Builds shapes and paints once, then draws everything that moves into one picture per frame. */
-export function createBattlePainter(): BattlePainter {
-  const sprites = new Map(
-    Object.entries(ENEMY_LOOKS).map(([id, look]) => [id, createSprite(look)]),
+/** Builds sprites and paints once, then draws everything that moves into one picture per frame. */
+export function createBattlePainter(art: BattleArt): BattlePainter {
+  const sprites = new Map<string, Sprite>();
+  for (const [id, image] of art.enemies) {
+    const width = getEnemyWidth(id);
+    sprites.set(id, createSprite(image, width, ANCHORS.unit));
+  }
+  const heroSprites = new Map(
+    Array.from(art.heroes, ([id, image]) => [id, createSprite(image, HERO_WIDTH, ANCHORS.unit)]),
   );
-  const fallback = createSprite(FALLBACK_LOOK);
-  const outline = strokePaint('#1B1B1B', 5);
-  const slowRing = strokePaint('#9FE3FF', 5);
-  const holdFrame = strokePaint(colors.accent, 6);
-  const boostRing = strokePaint(colors.accent, 7);
-  const heroFill = fillPaint(colors.hero);
-  const heroLine = strokePaint(colors.text, 5);
-  const heroSymbol = parsePath(HERO_SYMBOL);
-  const destinationSymbol = parsePath(DESTINATION_SYMBOL);
-  const projectileFills = new Map<string, SkPaint>();
-  const projectileFill = (towerDefinitionId: string) => {
-    let paint = projectileFills.get(towerDefinitionId);
-    if (!paint) {
-      paint = fillPaint(getTowerLook(towerDefinitionId).color);
-      projectileFills.set(towerDefinitionId, paint);
-    }
-    return paint;
-  };
-  const projectileEdge = fillPaint('#FFFFFF');
-  const barBack = fillPaint('#1B1B1B');
-  const barFill = fillPaint('#F6F1E1');
+  const headings = new Headings();
 
+  const slowRing = strokePaint(colors.battlefield.slow, 6);
+  const slowFill = fillPaint(colors.battlefield.slow);
+  slowFill.setAlphaf(0.4);
+  const holdRing = strokePaint(colors.battlefield.boost, 7);
+  const holdLine = strokePaint(colors.battlefield.boost, 5);
+  const holdSymbol = parsePath(HOLD_SYMBOL);
+  const boostRing = strokePaint(colors.battlefield.boost, 7);
+  const selectRing = strokePaint(colors.battlefield.range, 6);
+  const markerEdge = strokePaint(colors.border.ink, 12);
+  const markerLine = strokePaint(colors.battlefield.range, 6);
+  const destinationSymbol = parsePath(DESTINATION_SYMBOL);
   const stunnedSymbol = parsePath(STUNNED_SYMBOL);
-  const dangerLine = strokePaint(colors.danger, 8);
-  const dangerFill = fillPaint(colors.dangerFill);
-  const effectPaints = new Map<string, { fill: SkPaint; line: SkPaint }>();
-  const getEffectPaints = (color: string) => {
-    let paints = effectPaints.get(color);
+  const dangerLine = strokePaint(colors.battlefield.danger, 8);
+  const dangerFill = fillPaint(colors.battlefield.dangerFill);
+  const unknownEnemy = fillPaint(colors.status.danger);
+  const barBack = fillPaint(colors.battlefield.outline);
+  const enemyBar = fillPaint(colors.battlefield.health);
+  const heroBar = fillPaint(colors.battlefield.heroHealth);
+  const arrowEdge = strokePaint(colors.border.ink, 9);
+  const arrowLine = strokePaint(colors.battlefield.health, 4);
+  const projectileEdge = fillPaint(colors.text.primary);
+
+  const colorPaints = new Map<string, { fill: SkPaint; line: SkPaint }>();
+  const getColorPaints = (color: string) => {
+    let paints = colorPaints.get(color);
     if (!paints) {
       paints = { fill: fillPaint(color), line: strokePaint(color, 7) };
-      effectPaints.set(color, paints);
+      colorPaints.set(color, paints);
     }
     return paints;
   };
 
+  const drawFeetRing = (canvas: SkCanvas, width: number, paint: SkPaint) => {
+    const radiusX = width * FEET.widthShare;
+    const radiusY = width * FEET.heightShare;
+    const y = width * 0.13;
+    canvas.drawOval(Skia.XYWHRect(-radiusX, y - radiusY, radiusX * 2, radiusY * 2), paint);
+  };
+
+  const drawHealthBar = (canvas: SkCanvas, y: number, healthFraction: number, fill: SkPaint) => {
+    if (healthFraction >= 1) return;
+    const { width, height, border } = HEALTH_BAR;
+    const left = -width / 2;
+    canvas.drawRect(
+      Skia.XYWHRect(left - border, y - border, width + border * 2, height + border * 2),
+      barBack,
+    );
+    canvas.drawRect(Skia.XYWHRect(left, y, width * Math.max(healthFraction, 0), height), fill);
+  };
+
+  const drawUnit = (
+    canvas: SkCanvas,
+    id: string,
+    sprite: Sprite,
+    { x, y }: { x: number; y: number },
+    isBouncing: boolean,
+  ) => {
+    const { isFacingLeft } = headings.update(id, x, y);
+    const stride = (x + y) / STEP_BOUNCE.strideLength;
+    const bounce = isBouncing ? Math.abs(Math.sin(stride)) * STEP_BOUNCE.height : 0;
+    canvas.save();
+    canvas.translate(0, -bounce);
+    if (isFacingLeft) canvas.scale(-1, 1);
+    drawSprite(canvas, sprite);
+    canvas.restore();
+  };
+
+  const drawEnemy = (canvas: SkCanvas, enemy: EnemySnapshot, hasReducedEffects: boolean) => {
+    const { id, definitionId, position, healthFraction, isSlowed, isHeld } = enemy;
+    const sprite = sprites.get(definitionId);
+    canvas.save();
+    canvas.translate(position.x, position.y);
+    if (!sprite) {
+      canvas.drawCircle(0, 0, UNKNOWN_ENEMY_RADIUS, unknownEnemy);
+      canvas.restore();
+      return;
+    }
+    const { width } = sprite.target;
+    if (isSlowed) {
+      drawFeetRing(canvas, width, slowFill);
+      drawFeetRing(canvas, width, slowRing);
+    }
+    if (isHeld) drawFeetRing(canvas, width * 1.2, holdRing);
+    drawUnit(canvas, id, sprite, position, !hasReducedEffects);
+    drawHealthBar(canvas, -sprite.top - 4, healthFraction, enemyBar);
+    if (isHeld) {
+      canvas.translate(0, -sprite.top - 28);
+      canvas.drawPath(holdSymbol, holdLine);
+    }
+    canvas.restore();
+  };
+
+  const drawHero = (
+    canvas: SkCanvas,
+    hero: HeroSnapshot,
+    { hasReducedEffects, isHeroSelected }: PaintOptions,
+  ) => {
+    const sprite = heroSprites.get(hero.definitionId);
+    if (hero.health <= 0 || !sprite) return;
+    if (hero.destination) {
+      canvas.save();
+      canvas.translate(hero.destination.x, hero.destination.y);
+      canvas.drawPath(destinationSymbol, markerEdge);
+      canvas.drawPath(destinationSymbol, markerLine);
+      canvas.restore();
+    }
+    canvas.save();
+    canvas.translate(hero.position.x, hero.position.y);
+    if (isHeroSelected) drawFeetRing(canvas, HERO_WIDTH * 1.25, selectRing);
+    drawUnit(
+      canvas,
+      'hero',
+      sprite,
+      hero.position,
+      hero.destination !== null && !hasReducedEffects,
+    );
+    drawHealthBar(canvas, -sprite.top - 8, hero.health / hero.maxHealth, heroBar);
+    canvas.restore();
+  };
+
+  const drawProjectile = (
+    canvas: SkCanvas,
+    { id, towerDefinitionId, position: { x, y } }: GameSnapshot['projectiles'][number],
+  ) => {
+    const { angle } = headings.update(id, x, y);
+    if (towerDefinitionId === 'archer') {
+      const dx = (Math.cos(angle) * ARROW_LENGTH) / 2;
+      const dy = (Math.sin(angle) * ARROW_LENGTH) / 2;
+      canvas.drawLine(x - dx, y - dy, x + dx, y + dy, arrowEdge);
+      canvas.drawLine(x - dx, y - dy, x + dx, y + dy, arrowLine);
+      return;
+    }
+    canvas.drawCircle(x, y, PROJECTILE_RADIUS + 3, projectileEdge);
+    canvas.drawCircle(
+      x,
+      y,
+      PROJECTILE_RADIUS,
+      getColorPaints(getTowerColor(towerDefinitionId)).fill,
+    );
+  };
+
   const drawEffect = (canvas: SkCanvas, effect: Effect) => {
     const progress = Math.min(effect.ageSeconds / effect.durationSeconds, 1);
-    const { fill, line } = getEffectPaints(effect.color);
+    const { fill, line } = getColorPaints(effect.color);
     const { x, y } = effect.position;
     const radius = effect.radius * (0.3 + 0.7 * progress);
     if (effect.kind === 'ring') {
       line.setAlphaf(1 - progress);
       canvas.drawCircle(x, y, radius, line);
+      line.setAlphaf(1);
       return;
     }
     fill.setAlphaf(1 - progress);
@@ -143,81 +275,33 @@ export function createBattlePainter(): BattlePainter {
       const dotY = y + Math.sin(angle) * radius;
       canvas.drawCircle(dotX, dotY, BURST_DOT_RADIUS, fill);
     }
+    // Projectiles share these paints.
+    fill.setAlphaf(1);
   };
 
-  const drawHealthBar = (canvas: SkCanvas, radius: number, healthFraction: number) => {
-    if (healthFraction >= 1) return;
-    const { width, height, gap } = HEALTH_BAR;
-    const top = -radius - gap - height;
-    canvas.drawRect(Skia.XYWHRect(-width / 2, top, width, height), barBack);
-    canvas.drawRect(Skia.XYWHRect(-width / 2, top, width * healthFraction, height), barFill);
-  };
-
-  const drawHero = (canvas: SkCanvas, hero: HeroSnapshot) => {
-    if (hero.health <= 0) return;
-    if (hero.destination) {
-      canvas.save();
-      canvas.translate(hero.destination.x, hero.destination.y);
-      canvas.drawPath(destinationSymbol, heroLine);
-      canvas.restore();
-    }
-    canvas.save();
-    canvas.translate(hero.position.x, hero.position.y);
-    canvas.drawCircle(0, 0, HERO_RADIUS, heroFill);
-    canvas.drawCircle(0, 0, HERO_RADIUS, heroLine);
-    canvas.drawPath(heroSymbol, heroLine);
-    drawHealthBar(canvas, HERO_RADIUS, hero.health / hero.maxHealth);
-    canvas.restore();
-  };
-
-  return (
-    { enemies, projectiles, hero, boostedTowers, stunnedTowers },
-    effects,
-    hasReducedEffects,
-  ) =>
+  return ({ enemies, projectiles, hero, boostedTowers, stunnedTowers }, effects, options) =>
     createPicture(
       (canvas) => {
-        for (const { x, y } of boostedTowers) {
-          canvas.drawCircle(x, y, TOWER_RADIUS + BOOST_RING_GAP, boostRing);
-        }
+        headings.startFrame();
+        for (const { x, y } of boostedTowers) canvas.drawCircle(x, y, TOWER_RADIUS + 10, boostRing);
         for (const { position, warning } of enemies) {
           if (!warning) continue;
           canvas.drawCircle(position.x, position.y, warning.radius * warning.progress, dangerFill);
           canvas.drawCircle(position.x, position.y, warning.radius, dangerLine);
         }
+        // Lower on the map is nearer to the viewer.
+        const byDepth = [...enemies].sort((a, b) => a.position.y - b.position.y);
+        for (const enemy of byDepth) drawEnemy(canvas, enemy, options.hasReducedEffects);
+        drawHero(canvas, hero, options);
         for (const { x, y } of stunnedTowers) {
           canvas.save();
-          canvas.translate(x, y);
+          canvas.translate(x, y - TOWER_BODY_OFFSET);
           canvas.drawPath(stunnedSymbol, dangerLine);
           canvas.restore();
         }
-        for (const { definitionId, position, healthFraction, isSlowed, isHeld } of enemies) {
-          const sprite = sprites.get(definitionId) ?? fallback;
-          canvas.save();
-          const stride = (position.x + position.y) / STEP_BOUNCE.strideLength;
-          const bounce = hasReducedEffects ? 0 : Math.abs(Math.sin(stride)) * STEP_BOUNCE.height;
-          canvas.translate(position.x, position.y - bounce);
-          canvas.drawPath(sprite.path, sprite.fill);
-          canvas.drawPath(sprite.path, outline);
-          if (isSlowed) canvas.drawCircle(0, 0, sprite.radius + SLOW_RING_GAP, slowRing);
-          if (isHeld) {
-            const half = sprite.radius + HOLD_FRAME_GAP;
-            canvas.drawRect(Skia.XYWHRect(-half, -half, half * 2, half * 2), holdFrame);
-          }
-          drawHealthBar(canvas, sprite.radius, healthFraction);
-          canvas.restore();
-        }
-        drawHero(canvas, hero);
-        for (const { towerDefinitionId, position } of projectiles) {
-          canvas.drawCircle(position.x, position.y, PROJECTILE_RADIUS + 3, projectileEdge);
-          canvas.drawCircle(
-            position.x,
-            position.y,
-            PROJECTILE_RADIUS,
-            projectileFill(towerDefinitionId),
-          );
-        }
+        for (const projectile of projectiles) drawProjectile(canvas, projectile);
         for (const effect of effects) drawEffect(canvas, effect);
+        headings.endFrame();
       },
       { width: MAP_WIDTH, height: MAP_HEIGHT },
     );
