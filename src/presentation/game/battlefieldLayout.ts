@@ -27,6 +27,18 @@ const ENEMY_WIDTHS: Record<string, number> = {
   'forest-guardian': 236,
 };
 const DEFAULT_ENEMY_WIDTH = 112;
+/** How walking frames are laid out in a picture. Matches scripts/art/models/units.js. */
+export const WALK_SHEET = { columns: 4, frames: 12 };
+/** Map units an enemy covers in one cycle: two steps, or one wing beat. */
+const ENEMY_STRIDES: Record<string, number> = {
+  goblin: 50,
+  skeleton: 48,
+  orc: 48,
+  troll: 44,
+  'flying-monster': 52,
+  'forest-guardian': 46,
+};
+const DEFAULT_ENEMY_STRIDE = 48;
 /** Where a unit's feet are, as a share of its picture's height. */
 export const UNIT_ANCHOR_Y = 0.78;
 
@@ -45,6 +57,15 @@ export interface Entrance {
 
 export function getEnemyWidth(enemyId: string): number {
   return ENEMY_WIDTHS[enemyId] ?? DEFAULT_ENEMY_WIDTH;
+}
+
+/**
+ * The walking frame for the distance an enemy has covered. Distance instead of time keeps the
+ * feet in step with the road when enemies are slowed, held, paused or played at double speed.
+ */
+export function getWalkFrame(enemyId: string, travelled: number): number {
+  const cycles = travelled / (ENEMY_STRIDES[enemyId] ?? DEFAULT_ENEMY_STRIDE);
+  return Math.floor(cycles * WALK_SHEET.frames) % WALK_SHEET.frames;
 }
 
 export function layoutPads(pads: readonly BuildPadDefinition[]): PadLayout[] {

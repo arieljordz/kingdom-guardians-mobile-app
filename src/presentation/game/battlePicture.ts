@@ -14,9 +14,9 @@ import type { EnemySnapshot, GameSnapshot, HeroSnapshot } from '@/engine/snapsho
 import { colors } from '@/presentation/theme';
 
 import type { BattleArt } from './battleArt';
-import { getEnemyWidth, TOWER_BODY_OFFSET, TOWER_RADIUS } from './battlefieldLayout';
+import { getEnemyWidth, getWalkFrame, TOWER_BODY_OFFSET, TOWER_RADIUS } from './battlefieldLayout';
 import type { Effect } from './effects';
-import { ANCHORS, createSprite, drawSprite, type Sprite } from './sprites';
+import { ANCHORS, createSprite, createWalkSprites, drawSprite, type Sprite } from './sprites';
 import { getTowerColor } from './towerLooks';
 
 const HERO_WIDTH = 142;
@@ -33,8 +33,10 @@ const DESTINATION_SYMBOL = 'M -12 -9 L 12 9 M -12 9 L 12 -9';
 const HOLD_SYMBOL = 'M -8 0 V -10 C -8 -22 8 -22 8 -10 V 0 M -12 0 H 12 V 16 H -12 Z';
 const STUNNED_SYMBOL = 'M -20 -20 L 20 20 M -20 20 L 20 -20';
 
-/** How far units bounce as they walk. Based on position, so held enemies stand still. */
+/** How far the hero bounces while walking. Enemies have walking frames instead. */
 const STEP_BOUNCE = { height: 5, strideLength: 11 };
+/** Each enemy starts this much further into its walk, so a group does not march in step. */
+const STEP_OFFSET = 19;
 const BURST_DOTS = 7;
 const BURST_DOT_RADIUS = 6;
 
@@ -49,13 +51,14 @@ export type BattlePainter = (
   options: PaintOptions,
 ) => SkPicture;
 
-/** Remembers which way things move, because snapshots only hold positions. */
+/** Remembers which way and how far things move, because snapshots only hold positions. */
 class Headings {
   private readonly entries = new Map<
     string,
-    { x: number; y: number; angle: number; isFacingLeft: boolean; frame: number }
+    { x: number; y: number; angle: number; isFacingLeft: boolean; travelled: number; frame: number }
   >();
   private frame = 0;
+  private seen = 0;
 
   startFrame(): void {
     this.frame++;
@@ -64,12 +67,20 @@ class Headings {
   update(id: string, x: number, y: number) {
     let entry = this.entries.get(id);
     if (!entry) {
-      entry = { x, y, angle: 0, isFacingLeft: false, frame: this.frame };
+      entry = {
+        x,
+        y,
+        angle: 0,
+        isFacingLeft: false,
+        travelled: this.seen++ * STEP_OFFSET,
+        frame: this.frame,
+      };
       this.entries.set(id, entry);
     }
     const dx = x - entry.x;
     const dy = y - entry.y;
     if (dx !== 0 || dy !== 0) entry.angle = Math.atan2(dy, dx);
+    entry.travelled += Math.hypot(dx, dy);
     // Vertical roads keep the last direction.
     if (Math.abs(dx) > Math.abs(dy)) entry.isFacingLeft = dx < 0;
     entry.x = x;
@@ -114,6 +125,12 @@ export function createBattlePainter(art: BattleArt): BattlePainter {
     const width = getEnemyWidth(id);
     sprites.set(id, createSprite(image, width, ANCHORS.unit));
   }
+  const walks = new Map(
+    Array.from(art.enemyWalks, ([id, sheet]) => [
+      id,
+      createWalkSprites(sheet, getEnemyWidth(id), ANCHORS.unit),
+    ]),
+  );
   const heroSprites = new Map(
     Array.from(art.heroes, ([id, image]) => [id, createSprite(image, HERO_WIDTH, ANCHORS.unit)]),
   );
@@ -169,16 +186,7 @@ export function createBattlePainter(art: BattleArt): BattlePainter {
     canvas.drawRect(Skia.XYWHRect(left, y, width * Math.max(healthFraction, 0), height), fill);
   };
 
-  const drawUnit = (
-    canvas: SkCanvas,
-    id: string,
-    sprite: Sprite,
-    { x, y }: { x: number; y: number },
-    isBouncing: boolean,
-  ) => {
-    const { isFacingLeft } = headings.update(id, x, y);
-    const stride = (x + y) / STEP_BOUNCE.strideLength;
-    const bounce = isBouncing ? Math.abs(Math.sin(stride)) * STEP_BOUNCE.height : 0;
+  const drawUnit = (canvas: SkCanvas, sprite: Sprite, isFacingLeft: boolean, bounce = 0) => {
     canvas.save();
     canvas.translate(0, -bounce);
     if (isFacingLeft) canvas.scale(-1, 1);
@@ -202,7 +210,12 @@ export function createBattlePainter(art: BattleArt): BattlePainter {
       drawFeetRing(canvas, width, slowRing);
     }
     if (isHeld) drawFeetRing(canvas, width * 1.2, holdRing);
-    drawUnit(canvas, id, sprite, position, !hasReducedEffects);
+    const { isFacingLeft, travelled } = headings.update(id, position.x, position.y);
+    const isWalking = !isHeld && !hasReducedEffects;
+    const step = isWalking
+      ? walks.get(definitionId)?.[getWalkFrame(definitionId, travelled)]
+      : undefined;
+    drawUnit(canvas, step ?? sprite, isFacingLeft);
     drawHealthBar(canvas, -sprite.top - 4, healthFraction, enemyBar);
     if (isHeld) {
       canvas.translate(0, -sprite.top - 28);
@@ -228,13 +241,12 @@ export function createBattlePainter(art: BattleArt): BattlePainter {
     canvas.save();
     canvas.translate(hero.position.x, hero.position.y);
     if (isHeroSelected) drawFeetRing(canvas, HERO_WIDTH * 1.25, selectRing);
-    drawUnit(
-      canvas,
-      'hero',
-      sprite,
-      hero.position,
-      hero.destination !== null && !hasReducedEffects,
-    );
+    const { x, y } = hero.position;
+    const { isFacingLeft } = headings.update('hero', x, y);
+    const isBouncing = hero.destination !== null && !hasReducedEffects;
+    const stride = (x + y) / STEP_BOUNCE.strideLength;
+    const bounce = isBouncing ? Math.abs(Math.sin(stride)) * STEP_BOUNCE.height : 0;
+    drawUnit(canvas, sprite, isFacingLeft, bounce);
     drawHealthBar(canvas, -sprite.top - 8, hero.health / hero.maxHealth, heroBar);
     canvas.restore();
   };

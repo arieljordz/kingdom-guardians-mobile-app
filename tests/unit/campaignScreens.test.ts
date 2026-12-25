@@ -4,6 +4,7 @@ import { getContinueLevelId, summarizeLevels, type LevelProgress } from '@/domai
 import { layoutDots, layoutTrail } from '@/presentation/screens/level-selection/levelTrail';
 import {
   enemyArt,
+  enemyWalkArt,
   getAbilityIcon,
   heroArt,
   towerArt,
@@ -54,7 +55,10 @@ describe('continue', () => {
 describe('campaign content', () => {
   it('has art for everything on screen', () => {
     for (const { id } of towers) expect(towerArt[id]).toHaveLength(3);
-    for (const { id } of enemies) expect(enemyArt[id]).toBeDefined();
+    for (const { id } of enemies) {
+      expect(enemyArt[id]).toBeDefined();
+      expect(enemyWalkArt[id]).toBeDefined();
+    }
     for (const { id } of heroes) expect(heroArt[id]).toBeDefined();
     for (const { id } of [...worlds, ...upcomingWorlds]) expect(worldCards[id]).toBeDefined();
     for (const { id } of heroes.flatMap((hero) => hero.abilities)) {

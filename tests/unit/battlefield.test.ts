@@ -1,6 +1,7 @@
 import { findNearestWithin } from '@/engine/math/geometry';
 import { createViewport, mapToScreen, screenToMap } from '@/engine/math/viewport';
-import { findTappedPad } from '@/presentation/game/battlefieldLayout';
+import { getCatalog } from '@/content';
+import { findTappedPad, getWalkFrame, WALK_SHEET } from '@/presentation/game/battlefieldLayout';
 
 describe('viewport', () => {
   it('centers the map when the screen is wider than the map', () => {
@@ -46,5 +47,29 @@ describe('pad selection', () => {
 
   it('breaks ties by order', () => {
     expect(findNearestWithin(pads, { x: 600, y: 400 }, 200)?.id).toBe('a');
+  });
+});
+
+describe('walking frames', () => {
+  const walk = (id: string, distances: number[]) => distances.map((at) => getWalkFrame(id, at));
+
+  it('plays every frame in order and starts again', () => {
+    for (const { id } of getCatalog().enemies) {
+      const seen = walk(
+        id,
+        Array.from({ length: 400 }, (_, step) => step * 0.5),
+      ).filter((frame, index, all) => frame !== all[index - 1]);
+      expect(seen.length).toBeGreaterThan(WALK_SHEET.frames);
+      seen.forEach((frame, index) => expect(frame).toBe(index % WALK_SHEET.frames));
+    }
+  });
+
+  it('stays on one frame while an enemy does not move', () => {
+    expect(getWalkFrame('goblin', 33)).toBe(getWalkFrame('goblin', 33));
+    expect(getWalkFrame('goblin', 0)).toBe(0);
+  });
+
+  it('works for an enemy without its own stride', () => {
+    expect(getWalkFrame('unknown', 12)).toBeGreaterThan(0);
   });
 });

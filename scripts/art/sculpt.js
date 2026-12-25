@@ -9,6 +9,8 @@ const RIM_LIGHT = normalize([0.75, 0.5, -0.45]);
 const KEY = [1.75, 1.58, 1.3];
 const SKY = [0.5, 0.6, 0.82];
 const BOUNCE = [0.3, 0.27, 0.19];
+/** Light that has passed through skin. */
+const FLESH = [0.42, 0.13, 0.05];
 const MAX_STEPS = 90;
 const HIT_DISTANCE = 0.12;
 const TILE = 16;
@@ -144,7 +146,10 @@ const patterns = {
     },
 };
 
-/** `shine` is the strength of highlights, `gloss` their sharpness, `glow` light of its own. */
+/**
+ * `shine` is the strength of highlights, `gloss` their sharpness, `glow` light of its own.
+ * `soft` lets warm light through where it is dark, like skin.
+ */
 function material(
   color,
   {
@@ -153,11 +158,22 @@ function material(
     gloss = 18,
     metal = 0,
     glow = 0,
+    soft = 0,
     tip = null,
     tipAt = [0, 1],
   } = {},
 ) {
-  return { color: rgb(color), pattern, shine, gloss, metal, glow, tip: tip && rgb(tip), tipAt };
+  return {
+    color: rgb(color),
+    pattern,
+    shine,
+    gloss,
+    metal,
+    glow,
+    soft,
+    tip: tip && rgb(tip),
+    tipAt,
+  };
 }
 
 const IDENTITY = { r: [1, 0, 0, 0, 1, 0, 0, 0, 1], t: [0, 0, 0], s: 1 };
@@ -559,7 +575,10 @@ function shadeSurface(solids, near, solid, x, y, z, view, isDetailed) {
       brightness *
       tints[channel];
     const light =
-      KEY[channel] * facingLight * shadow + SKY[channel] * sky + BOUNCE[channel] * bounce;
+      KEY[channel] * facingLight * shadow +
+      SKY[channel] * sky +
+      BOUNCE[channel] * bounce +
+      FLESH[channel] * surface.soft * (1 - facingLight * shadow) * openness;
     return (
       base * (light * (1 - Math.min(surface.glow, 1) * 0.6) + mirror * 1.1 + surface.glow) +
       (surface.metal ? mix(0.5, base * 2.4, surface.metal) : 1) * highlight * 2.2 +

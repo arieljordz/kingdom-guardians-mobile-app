@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import {
   enemyArt,
+  enemyWalkArt,
   ground,
   heroArt,
   scenery,
@@ -14,6 +15,8 @@ import {
 /** Every picture the battlefield draws, decoded and ready for Skia. */
 export interface BattleArt {
   readonly enemies: ReadonlyMap<string, SkImage>;
+  /** Grids of walking frames. */
+  readonly enemyWalks: ReadonlyMap<string, SkImage>;
   readonly heroes: ReadonlyMap<string, SkImage>;
   readonly towers: ReadonlyMap<string, readonly SkImage[]>;
   readonly scenery: Readonly<Record<SceneryId, SkImage>>;
@@ -36,8 +39,9 @@ async function loadAll<T>(
 }
 
 async function loadBattleArt(): Promise<BattleArt> {
-  const [enemies, heroes, sceneryImages, groundImages, towers] = await Promise.all([
+  const [enemies, enemyWalks, heroes, sceneryImages, groundImages, towers] = await Promise.all([
     loadAll(enemyArt, loadImage),
+    loadAll(enemyWalkArt, loadImage),
     loadAll(heroArt, ({ unit }) => loadImage(unit)),
     loadAll(scenery, loadImage),
     loadAll(ground, loadImage),
@@ -49,6 +53,7 @@ async function loadBattleArt(): Promise<BattleArt> {
   ]);
   return {
     enemies: new Map(enemies),
+    enemyWalks: new Map(enemyWalks),
     heroes: new Map(heroes),
     towers: new Map(towers),
     scenery: Object.fromEntries(sceneryImages) as Record<SceneryId, SkImage>,

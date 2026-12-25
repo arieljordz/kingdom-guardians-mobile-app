@@ -17,7 +17,10 @@ const MAX_ATTEMPTS = 3;
 
 /** 3D models take seconds each, so every spare processor core renders one at a time. */
 function renderModels(files) {
-  const queue = files.map((file) => ({ file, attempts: 0 }));
+  // Walking frames take longest, so they start first.
+  const isSheet = (file) => file.endsWith('-walk.png');
+  const sorted = [...files].sort((a, b) => Number(isSheet(b)) - Number(isSheet(a)));
+  const queue = sorted.map((file) => ({ file, attempts: 0 }));
   const runWorker = () =>
     new Promise((resolve, reject) => {
       const worker = fork(__filename, ['--worker']);

@@ -7,7 +7,7 @@ import {
   type SkRect,
 } from '@shopify/react-native-skia';
 
-import { UNIT_ANCHOR_Y, type Entrance } from './battlefieldLayout';
+import { UNIT_ANCHOR_Y, WALK_SHEET, type Entrance } from './battlefieldLayout';
 import type { DecorationKind } from './terrain';
 
 /** Where a picture sits around its position, as shares of its size. */
@@ -57,6 +57,26 @@ export function createSprite(image: SkImage, width: number, anchor: Anchor): Spr
     target: Skia.XYWHRect(-width * anchor.x, -height * anchor.y, width, height),
     top: height * anchor.y,
   };
+}
+
+/** One sprite per walking frame. */
+export function createWalkSprites(sheet: SkImage, width: number, anchor: Anchor): Sprite[] {
+  const { columns, frames } = WALK_SHEET;
+  const frameWidth = sheet.width() / columns;
+  const frameHeight = sheet.height() / Math.ceil(frames / columns);
+  const height = (width * frameHeight) / frameWidth;
+  const target = Skia.XYWHRect(-width * anchor.x, -height * anchor.y, width, height);
+  return Array.from({ length: frames }, (_, frame) => ({
+    image: sheet,
+    source: Skia.XYWHRect(
+      (frame % columns) * frameWidth,
+      Math.floor(frame / columns) * frameHeight,
+      frameWidth,
+      frameHeight,
+    ),
+    target,
+    top: height * anchor.y,
+  }));
 }
 
 /** Draws at the canvas origin. */

@@ -81,6 +81,16 @@ export const enemyArt: Record<string, Picture> = {
   'forest-guardian': require('../../../assets/enemies/forest-guardian.png'),
 };
 
+/** The frames of each enemy's walk, or of its wing beat, in one picture. See WALK_SHEET. */
+export const enemyWalkArt: Record<string, Picture> = {
+  goblin: require('../../../assets/enemies/goblin-walk.png'),
+  skeleton: require('../../../assets/enemies/skeleton-walk.png'),
+  orc: require('../../../assets/enemies/orc-walk.png'),
+  troll: require('../../../assets/enemies/troll-walk.png'),
+  'flying-monster': require('../../../assets/enemies/flying-monster-walk.png'),
+  'forest-guardian': require('../../../assets/enemies/forest-guardian-walk.png'),
+};
+
 export function getEnemyArt(enemyId: string): Picture {
   return enemyArt[enemyId] ?? icons.enemies;
 }

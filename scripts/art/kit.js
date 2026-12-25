@@ -108,7 +108,22 @@ async function createKit() {
     return surface;
   };
 
-  const saveModel = (model) => encode(drawModel(model), model.file);
+  /** Draws an animation as a grid of frames. Each frame is built with its share of the cycle. */
+  const drawSheet = ({ sheet: { columns, frames }, build, ...model }) => {
+    let surface = null;
+    for (let index = 0; index < frames; index++) {
+      const frame = drawModel({ ...model, build: (target) => build(target, index / frames) });
+      const [width, height] = [frame.width(), frame.height()];
+      surface ??= kit.MakeSurface(width * columns, height * Math.ceil(frames / columns));
+      const [x, y] = [(index % columns) * width, Math.floor(index / columns) * height];
+      surface.getCanvas().drawImage(frame.makeImageSnapshot(), x, y, null);
+      frame.delete();
+    }
+    return surface;
+  };
+
+  const saveModel = (model) =>
+    encode(model.sheet ? drawSheet(model) : drawModel(model), model.file);
   const renderPicture = (model) => drawModel(model).makeImageSnapshot();
 
   /** Fills a picture with the [red, green, blue] of every pixel. */
