@@ -51,7 +51,8 @@
           "backgroundColor": "#1F2A24"
         }
       ],
-      "expo-font"
+      "expo-font",
+      "./plugins/with-windows-long-paths"
     ],
     "experiments": {
       "typedRoutes": true

@@ -45,7 +45,7 @@ PLAY YOUR WAY
 | Ads | None |
 | In-app purchases | None |
 | Account needed | No |
-| Violence | Mild fantasy violence against monsters, shown as simple shapes. No blood. |
+| Violence | Mild cartoon fantasy violence against monsters. No blood. |
 | Gambling, user content, chat or web access | None |
 | Uses encryption (App Store) | No |
 | Foreground services or sensitive permissions (Google Play) | None |
