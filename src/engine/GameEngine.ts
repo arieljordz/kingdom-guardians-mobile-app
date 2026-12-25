@@ -10,12 +10,15 @@ import {
   type TowerSnapshot,
 } from './snapshot';
 import { isOver, type GameSpeed, type GameState } from './state';
+import { activateAbility } from './systems/abilitySystem';
 import { buildTower } from './systems/buildSystem';
 import { resolveDeaths } from './systems/damageSystem';
+import { createHeroState, moveHero, updateHero } from './systems/heroSystem';
 import { moveEnemies, resolveEscapes } from './systems/movementSystem';
 import { resolveOutcome } from './systems/outcomeSystem';
 import { updateProjectiles } from './systems/projectileSystem';
 import { setTargeting, updateTowers } from './systems/towerSystem';
+import { sellTower, upgradeTower } from './systems/upgradeSystem';
 import { startWave, updateWaves } from './systems/waveSystem';
 
 export class GameEngine {
@@ -43,6 +46,7 @@ export class GameEngine {
         spawnedCount: 0,
       },
       enemies: new Map(),
+      hero: createHeroState(this.plan.hero),
       towers: new Map(),
       projectiles: new Map(),
       nextEnemyNumber: 1,
@@ -88,6 +92,7 @@ export class GameEngine {
     if (this.state.phase === 'playing') this.state.elapsedSeconds += deltaSeconds;
     updateWaves(this.state, this.plan, deltaSeconds, emit);
     moveEnemies(this.state, this.plan, deltaSeconds);
+    updateHero(this.state, this.plan, deltaSeconds, emit);
     updateTowers(this.state, this.plan, deltaSeconds, emit);
     updateProjectiles(this.state, deltaSeconds, emit);
     resolveDeaths(this.state, emit);
@@ -126,6 +131,18 @@ export class GameEngine {
           break;
         case 'SET_TOWER_TARGETING':
           setTargeting(this.state, command.towerId, command.targeting);
+          break;
+        case 'UPGRADE_TOWER':
+          upgradeTower(this.state, this.plan, command.towerId, emit);
+          break;
+        case 'SELL_TOWER':
+          sellTower(this.state, this.plan, command.towerId, emit);
+          break;
+        case 'MOVE_HERO':
+          moveHero(this.state, this.plan, command.destination, emit);
+          break;
+        case 'ACTIVATE_HERO_ABILITY':
+          activateAbility(this.state, this.plan, command.abilityId, emit);
           break;
       }
     }

@@ -1,3 +1,4 @@
+import type { Vec2 } from './math/geometry';
 import type { GameSpeed } from './state';
 import type { TargetingPolicy } from './targeting';
 
@@ -19,6 +20,11 @@ export type GameplayCommand =
       readonly type: 'SET_TOWER_TARGETING';
       readonly towerId: string;
       readonly targeting: TargetingPolicy;
-    };
+    }
+  | { readonly type: 'UPGRADE_TOWER'; readonly towerId: string }
+  | { readonly type: 'SELL_TOWER'; readonly towerId: string }
+  /** The destination is in map units. */
+  | { readonly type: 'MOVE_HERO'; readonly destination: Vec2 }
+  | { readonly type: 'ACTIVATE_HERO_ABILITY'; readonly abilityId: string };
 
 export type GameCommand = SessionCommand | GameplayCommand;

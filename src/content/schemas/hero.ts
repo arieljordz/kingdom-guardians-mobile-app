@@ -46,4 +46,5 @@ export const heroSchema = z.strictObject({
   abilities: z.array(abilitySchema).min(1),
 });
 
+export type HeroAbility = z.infer<typeof abilitySchema>;
 export type HeroDefinition = z.infer<typeof heroSchema>;

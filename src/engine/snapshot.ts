@@ -2,6 +2,7 @@ import type { LevelPlan } from './levelPlan';
 import type { Vec2 } from './math/geometry';
 import type { GamePhase, GameSpeed, GameState, WaveStatus } from './state';
 import { getTowerStats } from './systems/towerSystem';
+import { getNextTier, getSellValue } from './systems/upgradeSystem';
 import { countRemainingEnemies } from './systems/waveSystem';
 import type { TargetingPolicy } from './targeting';
 
@@ -11,6 +12,26 @@ export interface EnemySnapshot {
   readonly position: Vec2;
   readonly healthFraction: number;
   readonly isSlowed: boolean;
+  readonly isHeld: boolean;
+}
+
+export interface HeroSnapshot {
+  readonly definitionId: string;
+  readonly position: Vec2;
+  readonly destination: Vec2 | null;
+  /** Zero while waiting to respawn. */
+  readonly health: number;
+  readonly maxHealth: number;
+  readonly respawnSeconds: number;
+  readonly abilities: readonly { readonly id: string; readonly cooldownSeconds: number }[];
+}
+
+/** What the next upgrade costs and changes. */
+export interface UpgradeSnapshot {
+  readonly cost: number;
+  readonly damage: number;
+  readonly range: number;
+  readonly cooldownSeconds: number;
 }
 
 export interface TowerSnapshot {
@@ -23,6 +44,9 @@ export interface TowerSnapshot {
   readonly range: number;
   readonly cooldownSeconds: number;
   readonly targeting: TargetingPolicy;
+  /** Null at the highest level. */
+  readonly upgrade: UpgradeSnapshot | null;
+  readonly sellValue: number;
 }
 
 export interface ProjectileSnapshot {
@@ -44,7 +68,10 @@ export interface GameSnapshot {
   readonly totalWaves: number;
   readonly countdownSeconds: number;
   readonly enemiesRemaining: number;
+  readonly hero: HeroSnapshot;
   readonly towers: readonly TowerSnapshot[];
+  /** Positions of towers currently boosted by a hero ability. */
+  readonly boostedTowers: readonly Vec2[];
   readonly enemies: readonly EnemySnapshot[];
   readonly projectiles: readonly ProjectileSnapshot[];
 }
@@ -52,6 +79,7 @@ export interface GameSnapshot {
 export function createTowerSnapshots(state: GameState, plan: LevelPlan): TowerSnapshot[] {
   return Array.from(state.towers.values(), (tower) => {
     const { tier } = getTowerStats(tower, plan);
+    const next = getNextTier(tower, plan);
     return {
       id: tower.id,
       definitionId: tower.definitionId,
@@ -62,6 +90,13 @@ export function createTowerSnapshots(state: GameState, plan: LevelPlan): TowerSn
       range: tier.range,
       cooldownSeconds: tier.cooldownSeconds,
       targeting: tower.targeting,
+      upgrade: next && {
+        cost: next.cost,
+        damage: next.damage,
+        range: next.range,
+        cooldownSeconds: next.cooldownSeconds,
+      },
+      sellValue: getSellValue(tower, plan),
     };
   });
 }
@@ -86,13 +121,29 @@ export function createSnapshot(
     totalWaves: plan.waves.length,
     countdownSeconds: state.wave.countdownSeconds,
     enemiesRemaining: countRemainingEnemies(state, plan),
+    hero: {
+      definitionId: plan.hero.definition.id,
+      position: state.hero.position,
+      destination: state.hero.destination,
+      health: state.hero.health,
+      maxHealth: plan.hero.definition.maxHealth,
+      respawnSeconds: state.hero.respawnSeconds,
+      abilities: Array.from(state.hero.abilityCooldowns, ([id, cooldownSeconds]) => ({
+        id,
+        cooldownSeconds,
+      })),
+    },
     towers,
+    boostedTowers: Array.from(state.towers.values()).flatMap((tower) =>
+      tower.boost ? [tower.position] : [],
+    ),
     enemies: Array.from(state.enemies.values(), (enemy) => ({
       id: enemy.id,
       definitionId: enemy.definitionId,
       position: enemy.position,
       healthFraction: enemy.health / enemy.maxHealth,
       isSlowed: enemy.slow !== null,
+      isHeld: enemy.heldSeconds > 0,
     })),
     projectiles: Array.from(state.projectiles.values(), (projectile) => ({
       id: projectile.id,

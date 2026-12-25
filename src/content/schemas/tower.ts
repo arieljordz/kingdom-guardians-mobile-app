@@ -36,4 +36,5 @@ export const towerSchema = z.strictObject({
   tiers: z.array(towerTierSchema).length(TOWER_TIER_COUNT),
 });
 
+export type TowerTier = z.infer<typeof towerTierSchema>;
 export type TowerDefinition = z.infer<typeof towerSchema>;

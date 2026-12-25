@@ -179,11 +179,13 @@ Slow does not stack: an equal or stronger slow replaces the current one and rest
 
 Hero state includes health, position, destination, attack cooldown, target, ability cooldowns and status effects.
 
-- Movement uses a defined speed and map bounds.
+- The hero walks in a straight line at a defined speed and stays inside the map bounds. Destinations off the map are pulled inside.
+- The hero attacks the closest valid enemy in range, also while walking.
 - The hero's body never blocks enemies. Only Shield Wall can hold them.
 - Ground enemies with a contact attack hit the hero on their own cooldown while within contact range. They never stop or change route.
-- Shield Wall holds ground enemies in its radius at activation; bosses are slowed and air units are unaffected.
+- Shield Wall holds ground enemies in its radius at activation; bosses are slowed and air units are unaffected. Held enemies cannot move or strike the hero, but can still be damaged.
 - Rally raises the attack speed of towers in its radius at activation. Reactivating refreshes the effect; it does not stack.
+- Both abilities are centered on the hero and need no target.
 - Basic attacks use deterministic target acquisition.
 - Ability activation validates cooldown and target/location requirements.
 - Abilities are implemented as domain effects, not UI-only animations.
@@ -191,7 +193,7 @@ Hero state includes health, position, destination, attack cooldown, target, abil
 
 ### 12. Economy and game outcome
 
-All gold mutations pass through EconomySystem. Reward events must be idempotent. Selling tower refund is based on total invested cost and configured refund percentage.
+All gold mutations pass through EconomySystem. Reward events must be idempotent. Selling tower refund is based on total invested cost and configured refund percentage, rounded down. Shots already in flight from a sold tower still land.
 
 Victory:
 - all waves spawned,

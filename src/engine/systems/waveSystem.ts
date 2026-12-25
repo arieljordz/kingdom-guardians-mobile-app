@@ -59,6 +59,8 @@ function spawnEnemy(
     routeLength: route.length,
     movementClass: enemy.movementClass,
     resistances: enemy.resistances,
+    isBoss: enemy.isBoss,
+    contactAttack: enemy.contactAttack,
     speed: enemy.speed,
     leakDamage: enemy.leakDamage,
     goldReward: enemy.goldReward,
@@ -66,6 +68,8 @@ function spawnEnemy(
     health: enemy.maxHealth,
     distanceTravelled: 0,
     slow: null,
+    heldSeconds: 0,
+    contactCooldownSeconds: 0,
     ...locateOnRoute(route, 0),
   });
   emit({ type: 'EnemySpawned', enemyId: id, definitionId: enemy.id });

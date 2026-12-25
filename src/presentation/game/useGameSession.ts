@@ -23,8 +23,8 @@ interface GameSessionView {
 export function useGameSession(level: LevelDefinition): GameSessionView {
   const [session] = useState(() => new GameSession(level));
   const [paintBattle] = useState(createBattlePainter);
-  const [emptyPicture] = useState(() => paintBattle({ enemies: [], projectiles: [] }));
-  const battlePicture = useSharedValue(emptyPicture);
+  const [firstPicture] = useState(() => paintBattle(session.getSnapshot()));
+  const battlePicture = useSharedValue(firstPicture);
   const [hud, setHud] = useState(() => toHudState(session.getSnapshot()));
 
   const publishHud = useCallback(() => {

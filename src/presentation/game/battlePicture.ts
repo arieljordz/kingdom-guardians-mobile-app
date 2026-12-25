@@ -2,14 +2,18 @@ import {
   createPicture,
   PaintStyle,
   Skia,
+  type SkCanvas,
   type SkPaint,
   type SkPath,
   type SkPicture,
 } from '@shopify/react-native-skia';
 
 import { MAP_HEIGHT, MAP_WIDTH } from '@/engine/math/viewport';
-import type { GameSnapshot } from '@/engine/snapshot';
+import type { GameSnapshot, HeroSnapshot } from '@/engine/snapshot';
 
+import { colors } from '@/presentation/theme/theme';
+
+import { TOWER_RADIUS } from './battlefieldLayout';
 import { getTowerLook } from './towerLooks';
 
 /** Each enemy has its own shape as well as color, so color is never the only cue. */
@@ -25,24 +29,41 @@ const FALLBACK_LOOK = { sides: 12, radius: 24, color: '#B3261E' };
 
 const HEALTH_BAR = { width: 48, height: 7, gap: 10 };
 const SLOW_RING_GAP = 9;
+const HOLD_FRAME_GAP = 8;
+const BOOST_RING_GAP = 14;
 const PROJECTILE_RADIUS = 9;
+const HERO_RADIUS = 26;
+/** A sword, centered on 0,0. */
+const HERO_SYMBOL = 'M 0 16 V -16 M -9 6 H 9';
+const DESTINATION_SYMBOL = 'M -12 -12 L 12 12 M -12 12 L 12 -12';
 
-export type BattlePainter = (battle: Pick<GameSnapshot, 'enemies' | 'projectiles'>) => SkPicture;
+export type BattlePainter = (battle: GameSnapshot) => SkPicture;
+
+function parsePath(svg: string): SkPath {
+  const path = Skia.Path.MakeFromSVGString(svg);
+  if (!path) throw new Error(`Invalid shape "${svg}"`);
+  return path;
+}
 
 function polygonPath(sides: number, radius: number): SkPath {
   const points = Array.from({ length: sides }, (_, index) => {
     const angle = (index / sides) * Math.PI * 2 - Math.PI / 2;
     return `${Math.cos(angle) * radius} ${Math.sin(angle) * radius}`;
   });
-  const path = Skia.Path.MakeFromSVGString(`M ${points.join(' L ')} Z`);
-  if (!path) throw new Error('Could not build an enemy shape');
-  return path;
+  return parsePath(`M ${points.join(' L ')} Z`);
 }
 
 function fillPaint(color: string): SkPaint {
   const paint = Skia.Paint();
   paint.setAntiAlias(true);
   paint.setColor(Skia.Color(color));
+  return paint;
+}
+
+function strokePaint(color: string, width: number): SkPaint {
+  const paint = fillPaint(color);
+  paint.setStyle(PaintStyle.Stroke);
+  paint.setStrokeWidth(width);
   return paint;
 }
 
@@ -60,12 +81,14 @@ export function createBattlePainter(): BattlePainter {
     Object.entries(ENEMY_LOOKS).map(([id, look]) => [id, createSprite(look)]),
   );
   const fallback = createSprite(FALLBACK_LOOK);
-  const outline = fillPaint('#1B1B1B');
-  outline.setStyle(PaintStyle.Stroke);
-  outline.setStrokeWidth(5);
-  const slowRing = fillPaint('#9FE3FF');
-  slowRing.setStyle(PaintStyle.Stroke);
-  slowRing.setStrokeWidth(5);
+  const outline = strokePaint('#1B1B1B', 5);
+  const slowRing = strokePaint('#9FE3FF', 5);
+  const holdFrame = strokePaint(colors.accent, 6);
+  const boostRing = strokePaint(colors.accent, 7);
+  const heroFill = fillPaint(colors.hero);
+  const heroLine = strokePaint(colors.text, 5);
+  const heroSymbol = parsePath(HERO_SYMBOL);
+  const destinationSymbol = parsePath(DESTINATION_SYMBOL);
   const projectileFills = new Map<string, SkPaint>();
   const projectileFill = (towerDefinitionId: string) => {
     let paint = projectileFills.get(towerDefinitionId);
@@ -79,27 +102,52 @@ export function createBattlePainter(): BattlePainter {
   const barBack = fillPaint('#1B1B1B');
   const barFill = fillPaint('#F6F1E1');
 
-  return ({ enemies, projectiles }) =>
+  const drawHealthBar = (canvas: SkCanvas, radius: number, healthFraction: number) => {
+    if (healthFraction >= 1) return;
+    const { width, height, gap } = HEALTH_BAR;
+    const top = -radius - gap - height;
+    canvas.drawRect(Skia.XYWHRect(-width / 2, top, width, height), barBack);
+    canvas.drawRect(Skia.XYWHRect(-width / 2, top, width * healthFraction, height), barFill);
+  };
+
+  const drawHero = (canvas: SkCanvas, hero: HeroSnapshot) => {
+    if (hero.health <= 0) return;
+    if (hero.destination) {
+      canvas.save();
+      canvas.translate(hero.destination.x, hero.destination.y);
+      canvas.drawPath(destinationSymbol, heroLine);
+      canvas.restore();
+    }
+    canvas.save();
+    canvas.translate(hero.position.x, hero.position.y);
+    canvas.drawCircle(0, 0, HERO_RADIUS, heroFill);
+    canvas.drawCircle(0, 0, HERO_RADIUS, heroLine);
+    canvas.drawPath(heroSymbol, heroLine);
+    drawHealthBar(canvas, HERO_RADIUS, hero.health / hero.maxHealth);
+    canvas.restore();
+  };
+
+  return ({ enemies, projectiles, hero, boostedTowers }) =>
     createPicture(
       (canvas) => {
-        for (const { definitionId, position, healthFraction, isSlowed } of enemies) {
+        for (const { x, y } of boostedTowers) {
+          canvas.drawCircle(x, y, TOWER_RADIUS + BOOST_RING_GAP, boostRing);
+        }
+        for (const { definitionId, position, healthFraction, isSlowed, isHeld } of enemies) {
           const sprite = sprites.get(definitionId) ?? fallback;
           canvas.save();
           canvas.translate(position.x, position.y);
           canvas.drawPath(sprite.path, sprite.fill);
           canvas.drawPath(sprite.path, outline);
           if (isSlowed) canvas.drawCircle(0, 0, sprite.radius + SLOW_RING_GAP, slowRing);
-          if (healthFraction < 1) {
-            const { width, height, gap } = HEALTH_BAR;
-            const top = -sprite.radius - gap - height;
-            canvas.drawRect(Skia.XYWHRect(-width / 2, top, width, height), barBack);
-            canvas.drawRect(
-              Skia.XYWHRect(-width / 2, top, width * healthFraction, height),
-              barFill,
-            );
+          if (isHeld) {
+            const half = sprite.radius + HOLD_FRAME_GAP;
+            canvas.drawRect(Skia.XYWHRect(-half, -half, half * 2, half * 2), holdFrame);
           }
+          drawHealthBar(canvas, sprite.radius, healthFraction);
           canvas.restore();
         }
+        drawHero(canvas, hero);
         for (const { towerDefinitionId, position } of projectiles) {
           canvas.drawCircle(position.x, position.y, PROJECTILE_RADIUS + 3, projectileEdge);
           canvas.drawCircle(

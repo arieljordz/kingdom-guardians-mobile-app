@@ -22,6 +22,8 @@ export interface EnemyState {
   readonly routeLength: number;
   readonly movementClass: MovementClass;
   readonly resistances: EnemyDefinition['resistances'];
+  readonly isBoss: boolean;
+  readonly contactAttack: EnemyDefinition['contactAttack'];
   readonly speed: number;
   readonly leakDamage: number;
   readonly goldReward: number;
@@ -32,6 +34,20 @@ export interface EnemyState {
   distanceTravelled: number;
   position: Vec2;
   slow: { fraction: number; remainingSeconds: number } | null;
+  /** While above zero, the enemy cannot move or strike the hero. */
+  heldSeconds: number;
+  contactCooldownSeconds: number;
+}
+
+export interface HeroState {
+  /** Zero means defeated and waiting to respawn. */
+  health: number;
+  position: Vec2;
+  destination: Vec2 | null;
+  attackCooldownSeconds: number;
+  respawnSeconds: number;
+  /** Remaining cooldown by ability ID. */
+  readonly abilityCooldowns: Map<string, number>;
 }
 
 export interface TowerState {
@@ -43,6 +59,9 @@ export interface TowerState {
   targeting: TargetingPolicy;
   targetId: string | null;
   cooldownSeconds: number;
+  /** Build and upgrade costs paid so far. */
+  investedGold: number;
+  boost: { readonly attackSpeedBonus: number; remainingSeconds: number } | null;
 }
 
 export interface ProjectileState {
@@ -77,6 +96,7 @@ export interface GameState {
   wave: WaveState;
   /** In spawn order, which also decides targeting ties. */
   readonly enemies: Map<string, EnemyState>;
+  readonly hero: HeroState;
   readonly towers: Map<string, TowerState>;
   readonly projectiles: Map<string, ProjectileState>;
   nextEnemyNumber: number;

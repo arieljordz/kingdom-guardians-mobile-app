@@ -85,6 +85,10 @@ function makeEnemy(id: string, changes: Partial<EnemyState> = {}): EnemyState {
     distanceTravelled: 0,
     position: { x: 0, y: 0 },
     slow: null,
+    isBoss: false,
+    contactAttack: undefined,
+    heldSeconds: 0,
+    contactCooldownSeconds: 0,
     ...changes,
   };
 }
@@ -97,6 +101,14 @@ function makeState(enemies: EnemyState[], projectiles: ProjectileState[] = []): 
     lives: 20,
     wave: { status: 'active', index: 0, countdownSeconds: 0, elapsedSeconds: 0, spawnedCount: 0 },
     enemies: new Map(enemies.map((enemy) => [enemy.id, enemy])),
+    hero: {
+      health: 300,
+      position: { x: 0, y: 0 },
+      destination: null,
+      attackCooldownSeconds: 0,
+      respawnSeconds: 0,
+      abilityCooldowns: new Map(),
+    },
     towers: new Map(),
     projectiles: new Map(projectiles.map((projectile) => [projectile.id, projectile])),
     nextEnemyNumber: 1,

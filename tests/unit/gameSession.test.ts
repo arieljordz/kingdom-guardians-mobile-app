@@ -55,7 +55,7 @@ describe('HUD', () => {
     expect(getStartWaveLabel({ ...ready, waveStatus: 'active' })).toBeNull();
     expect(
       getStartWaveLabel({ ...ready, waveStatus: 'countdown', waveNumber: 2, countdownSeconds: 9 }),
-    ).toBe('Start wave 2 now (9s)');
+    ).toBe('Start wave 2 (9s)');
   });
 
   it('changes only when visible values change', () => {

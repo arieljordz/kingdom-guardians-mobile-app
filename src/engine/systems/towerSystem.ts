@@ -31,7 +31,9 @@ export function updateTowers(
 ): void {
   for (const tower of state.towers.values()) {
     const { definition, tier } = getTowerStats(tower, plan);
-    tower.cooldownSeconds = Math.max(tower.cooldownSeconds - deltaSeconds, 0);
+    const attackSpeed = 1 + (tower.boost?.attackSpeedBonus ?? 0);
+    tower.cooldownSeconds = Math.max(tower.cooldownSeconds - deltaSeconds * attackSpeed, 0);
+    updateBoost(tower, deltaSeconds);
 
     const target = acquireTarget(state, tower, definition, tier.range);
     tower.targetId = target?.id ?? null;
@@ -55,6 +57,12 @@ export function updateTowers(
     tower.cooldownSeconds = tier.cooldownSeconds;
     emit({ type: 'TowerFired', towerId: tower.id, targetId: target.id });
   }
+}
+
+function updateBoost(tower: TowerState, deltaSeconds: number): void {
+  if (!tower.boost) return;
+  tower.boost.remainingSeconds -= deltaSeconds;
+  if (tower.boost.remainingSeconds <= TIME_EPSILON) tower.boost = null;
 }
 
 /** Keeps the current target while it stays valid; otherwise picks a new one. */

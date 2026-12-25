@@ -14,7 +14,8 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import type { SharedValue } from 'react-native-reanimated';
 
 import type { LevelDefinition } from '@/content/schemas/level';
-import { createViewport, normalizedToMap } from '@/engine/math/viewport';
+import type { Vec2 } from '@/engine/math/geometry';
+import { createViewport, screenToMap } from '@/engine/math/viewport';
 import type { TowerSnapshot } from '@/engine/snapshot';
 import { colors } from '@/presentation/theme/theme';
 
@@ -24,6 +25,7 @@ import {
   layoutRoads,
   PAD_SIZE,
   ROAD_WIDTH,
+  TOWER_RADIUS,
   type PadLayout,
 } from './battlefieldLayout';
 import { getTowerLook } from './towerLooks';
@@ -31,15 +33,15 @@ import { getTowerLook } from './towerLooks';
 const ROAD_EDGE_WIDTH = 12;
 const PAD_CORNER = 14;
 const PAD_MARK_SIZE = 18;
-const HERO_RADIUS = 26;
-const TOWER_RADIUS = 36;
+const LEVEL_PIP = { radius: 5, spacing: 16, top: 50 };
 
 interface BattlefieldProps {
   level: LevelDefinition;
   battlePicture: SharedValue<SkPicture>;
   towers: readonly TowerSnapshot[];
   selectedPadId: string | null;
-  onSelectPad: (padId: string | null) => void;
+  /** Reports the tapped position in map units and the pad there, if any. */
+  onTap: (position: Vec2, padId: string | null) => void;
 }
 
 export function Battlefield({
@@ -47,14 +49,13 @@ export function Battlefield({
   battlePicture,
   towers,
   selectedPadId,
-  onSelectPad,
+  onTap,
 }: BattlefieldProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const pads = useMemo(() => layoutPads(level.buildPads), [level]);
   const roads = useMemo(() => layoutRoads(level), [level]);
   const viewport = createViewport(size.width, size.height);
   const selectedTower = towers.find((tower) => tower.padId === selectedPadId);
-  const hero = normalizedToMap(level.hero.startPosition);
 
   const handleLayout = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -65,7 +66,7 @@ export function Battlefield({
     .runOnJS(true)
     .onEnd((event, success) => {
       if (!success || !viewport) return;
-      onSelectPad(findTappedPad(pads, viewport, event)?.id ?? null);
+      onTap(screenToMap(viewport, event), findTappedPad(pads, viewport, event)?.id ?? null);
     });
 
   return (
@@ -97,15 +98,6 @@ export function Battlefield({
                 <Tower key={tower.id} tower={tower} />
               ))}
               {selectedTower && <RangeRing tower={selectedTower} />}
-              <Circle cx={hero.x} cy={hero.y} r={HERO_RADIUS} color={colors.hero} />
-              <Circle
-                cx={hero.x}
-                cy={hero.y}
-                r={HERO_RADIUS}
-                color={colors.text}
-                style="stroke"
-                strokeWidth={5}
-              />
               <Picture picture={battlePicture} />
             </Group>
           </Canvas>
@@ -166,6 +158,15 @@ function Tower({ tower }: { tower: TowerSnapshot }) {
         strokeCap="round"
         strokeJoin="round"
       />
+      {Array.from({ length: tower.level }, (_, index) => (
+        <Circle
+          key={index}
+          cx={(index - (tower.level - 1) / 2) * LEVEL_PIP.spacing}
+          cy={LEVEL_PIP.top}
+          r={LEVEL_PIP.radius}
+          color={colors.accent}
+        />
+      ))}
     </Group>
   );
 }

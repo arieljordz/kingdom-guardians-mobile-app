@@ -1,20 +1,54 @@
-import type { GameSnapshot } from '@/engine/snapshot';
+import type { GameSnapshot, HeroSnapshot } from '@/engine/snapshot';
 
-/** The parts of a snapshot shown as text. Excludes anything that changes every frame. */
-export type HudState = Omit<GameSnapshot, 'enemies' | 'projectiles' | 'elapsedSeconds'>;
+type HeroHud = Omit<HeroSnapshot, 'position' | 'destination'>;
+
+/** The parts of a snapshot shown as text or controls. Excludes anything that changes every frame. */
+export type HudState = Omit<
+  GameSnapshot,
+  'enemies' | 'projectiles' | 'boostedTowers' | 'elapsedSeconds' | 'hero'
+> & { readonly hero: HeroHud };
 
 export function toHudState(snapshot: GameSnapshot): HudState {
   const {
     enemies: _enemies,
     projectiles: _projectiles,
+    boostedTowers: _boostedTowers,
     elapsedSeconds: _elapsedSeconds,
+    hero,
     ...rest
   } = snapshot;
-  return { ...rest, countdownSeconds: Math.ceil(rest.countdownSeconds) };
+  return {
+    ...rest,
+    countdownSeconds: Math.ceil(rest.countdownSeconds),
+    hero: {
+      definitionId: hero.definitionId,
+      health: Math.ceil(hero.health),
+      maxHealth: hero.maxHealth,
+      respawnSeconds: Math.ceil(hero.respawnSeconds),
+      abilities: hero.abilities.map(({ id, cooldownSeconds }) => ({
+        id,
+        cooldownSeconds: Math.ceil(cooldownSeconds),
+      })),
+    },
+  };
+}
+
+function isSameHero(a: HeroHud, b: HeroHud): boolean {
+  return (
+    a.definitionId === b.definitionId &&
+    a.health === b.health &&
+    a.maxHealth === b.maxHealth &&
+    a.respawnSeconds === b.respawnSeconds &&
+    a.abilities.every(
+      (ability, index) => ability.cooldownSeconds === b.abilities[index]?.cooldownSeconds,
+    )
+  );
 }
 
 export function isSameHud(a: HudState, b: HudState): boolean {
-  return (Object.keys(a) as (keyof HudState)[]).every((key) => a[key] === b[key]);
+  return (Object.keys(a) as (keyof HudState)[]).every((key) =>
+    key === 'hero' ? isSameHero(a.hero, b.hero) : a[key] === b[key],
+  );
 }
 
 /** Label for the start-wave button, or null when no wave can be started. */
@@ -22,7 +56,7 @@ export function getStartWaveLabel(hud: HudState): string | null {
   if (hud.isPaused) return null;
   if (hud.waveStatus === 'waiting') return 'Start wave 1';
   if (hud.waveStatus === 'countdown') {
-    return `Start wave ${hud.waveNumber} now (${hud.countdownSeconds}s)`;
+    return `Start wave ${hud.waveNumber} (${hud.countdownSeconds}s)`;
   }
   return null;
 }

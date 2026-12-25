@@ -6,6 +6,7 @@ import { MIN_TOUCH_SIZE } from '@/presentation/theme/theme';
 /** Sizes in logical map units. */
 export const ROAD_WIDTH = 70;
 export const PAD_SIZE = 84;
+export const TOWER_RADIUS = 36;
 
 export interface PadLayout {
   readonly id: string;

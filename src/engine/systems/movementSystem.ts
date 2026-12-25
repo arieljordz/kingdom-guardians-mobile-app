@@ -20,15 +20,18 @@ export function moveEnemies(state: GameState, plan: LevelPlan, deltaSeconds: num
     const location = locateOnRoute(route, enemy.distanceTravelled, enemy.waypointIndex);
     enemy.position = location.position;
     enemy.waypointIndex = location.waypointIndex;
-    updateSlow(enemy, deltaSeconds);
+    updateEffects(enemy, deltaSeconds);
   }
 }
 
 function currentSpeed(enemy: EnemyState): number {
+  if (enemy.heldSeconds > 0) return 0;
   return enemy.speed * (1 - (enemy.slow?.fraction ?? 0));
 }
 
-function updateSlow(enemy: EnemyState, deltaSeconds: number): void {
+function updateEffects(enemy: EnemyState, deltaSeconds: number): void {
+  enemy.heldSeconds -= deltaSeconds;
+  if (enemy.heldSeconds <= TIME_EPSILON) enemy.heldSeconds = 0;
   if (!enemy.slow) return;
   enemy.slow.remainingSeconds -= deltaSeconds;
   if (enemy.slow.remainingSeconds <= TIME_EPSILON) enemy.slow = null;
