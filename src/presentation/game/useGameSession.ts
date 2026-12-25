@@ -7,7 +7,7 @@ import { GameSession } from '@/application/GameSession';
 import type { LevelDefinition } from '@/content/schemas/level';
 import type { GameCommand } from '@/engine/commands';
 
-import { createEnemyPainter } from './enemyPicture';
+import { createBattlePainter } from './battlePicture';
 import { isSameHud, toHudState, type HudState } from './hud';
 
 const MS_PER_SECOND = 1000;
@@ -15,16 +15,16 @@ const MS_PER_SECOND = 1000;
 interface GameSessionView {
   hud: HudState;
   /** Updated every frame without re-rendering React. */
-  enemyPicture: SharedValue<SkPicture>;
+  battlePicture: SharedValue<SkPicture>;
   dispatch: (command: GameCommand) => void;
 }
 
 /** Runs one attempt at a level for as long as the component is mounted. */
 export function useGameSession(level: LevelDefinition): GameSessionView {
   const [session] = useState(() => new GameSession(level));
-  const [paintEnemies] = useState(createEnemyPainter);
-  const [emptyPicture] = useState(() => paintEnemies([]));
-  const enemyPicture = useSharedValue(emptyPicture);
+  const [paintBattle] = useState(createBattlePainter);
+  const [emptyPicture] = useState(() => paintBattle({ enemies: [], projectiles: [] }));
+  const battlePicture = useSharedValue(emptyPicture);
   const [hud, setHud] = useState(() => toHudState(session.getSnapshot()));
 
   const publishHud = useCallback(() => {
@@ -38,13 +38,13 @@ export function useGameSession(level: LevelDefinition): GameSessionView {
       const delta = previousTime === null ? 0 : (time - previousTime) / MS_PER_SECOND;
       previousTime = time;
       const snapshot = session.advance(delta);
-      enemyPicture.set(paintEnemies(snapshot.enemies));
+      battlePicture.set(paintBattle(snapshot));
       const next = toHudState(snapshot);
       setHud((current) => (isSameHud(current, next) ? current : next));
       request = requestAnimationFrame(onFrame);
     });
     return () => cancelAnimationFrame(request);
-  }, [session, paintEnemies, enemyPicture]);
+  }, [session, paintBattle, battlePicture]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (status) => {
@@ -63,5 +63,5 @@ export function useGameSession(level: LevelDefinition): GameSessionView {
     [session, publishHud],
   );
 
-  return { hud, enemyPicture, dispatch };
+  return { hud, battlePicture, dispatch };
 }

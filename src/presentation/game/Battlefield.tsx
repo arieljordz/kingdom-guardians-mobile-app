@@ -15,6 +15,7 @@ import type { SharedValue } from 'react-native-reanimated';
 
 import type { LevelDefinition } from '@/content/schemas/level';
 import { createViewport, normalizedToMap } from '@/engine/math/viewport';
+import type { TowerSnapshot } from '@/engine/snapshot';
 import { colors } from '@/presentation/theme/theme';
 
 import {
@@ -25,24 +26,34 @@ import {
   ROAD_WIDTH,
   type PadLayout,
 } from './battlefieldLayout';
+import { getTowerLook } from './towerLooks';
 
 const ROAD_EDGE_WIDTH = 12;
 const PAD_CORNER = 14;
 const PAD_MARK_SIZE = 18;
 const HERO_RADIUS = 26;
+const TOWER_RADIUS = 36;
 
 interface BattlefieldProps {
   level: LevelDefinition;
-  enemyPicture: SharedValue<SkPicture>;
+  battlePicture: SharedValue<SkPicture>;
+  towers: readonly TowerSnapshot[];
   selectedPadId: string | null;
   onSelectPad: (padId: string | null) => void;
 }
 
-export function Battlefield({ level, enemyPicture, selectedPadId, onSelectPad }: BattlefieldProps) {
+export function Battlefield({
+  level,
+  battlePicture,
+  towers,
+  selectedPadId,
+  onSelectPad,
+}: BattlefieldProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const pads = useMemo(() => layoutPads(level.buildPads), [level]);
   const roads = useMemo(() => layoutRoads(level), [level]);
   const viewport = createViewport(size.width, size.height);
+  const selectedTower = towers.find((tower) => tower.padId === selectedPadId);
   const hero = normalizedToMap(level.hero.startPosition);
 
   const handleLayout = (event: LayoutChangeEvent) => {
@@ -61,7 +72,7 @@ export function Battlefield({ level, enemyPicture, selectedPadId, onSelectPad }:
     <GestureDetector gesture={tap}>
       <View
         accessible
-        accessibilityLabel={`${level.name} battlefield with ${pads.length} build pads`}
+        accessibilityLabel={`${level.name} battlefield with ${pads.length} build pads and ${towers.length} towers`}
         collapsable={false}
         onLayout={handleLayout}
         style={styles.root}
@@ -82,6 +93,10 @@ export function Battlefield({ level, enemyPicture, selectedPadId, onSelectPad }:
               {pads.map((pad) => (
                 <BuildPad key={pad.id} pad={pad} isSelected={pad.id === selectedPadId} />
               ))}
+              {towers.map((tower) => (
+                <Tower key={tower.id} tower={tower} />
+              ))}
+              {selectedTower && <RangeRing tower={selectedTower} />}
               <Circle cx={hero.x} cy={hero.y} r={HERO_RADIUS} color={colors.hero} />
               <Circle
                 cx={hero.x}
@@ -91,7 +106,7 @@ export function Battlefield({ level, enemyPicture, selectedPadId, onSelectPad }:
                 style="stroke"
                 strokeWidth={5}
               />
-              <Picture picture={enemyPicture} />
+              <Picture picture={battlePicture} />
             </Group>
           </Canvas>
         )}
@@ -132,6 +147,35 @@ function BuildPad({ pad, isSelected }: { pad: PadLayout; isSelected: boolean }) 
       <RoundedRect {...square} color={colors.padFill} />
       <RoundedRect {...square} color={colors.padEdge} style="stroke" strokeWidth={6} />
       <Path path={plus} color={colors.padMark} style="stroke" strokeWidth={8} strokeCap="round" />
+    </>
+  );
+}
+
+function Tower({ tower }: { tower: TowerSnapshot }) {
+  const { x, y } = tower.position;
+  const look = getTowerLook(tower.definitionId);
+  return (
+    <Group transform={[{ translateX: x }, { translateY: y }]}>
+      <Circle cx={0} cy={0} r={TOWER_RADIUS} color={look.color} />
+      <Circle cx={0} cy={0} r={TOWER_RADIUS} color={colors.text} style="stroke" strokeWidth={5} />
+      <Path
+        path={look.symbol}
+        color={colors.text}
+        style="stroke"
+        strokeWidth={6}
+        strokeCap="round"
+        strokeJoin="round"
+      />
+    </Group>
+  );
+}
+
+function RangeRing({ tower }: { tower: TowerSnapshot }) {
+  const circle = { cx: tower.position.x, cy: tower.position.y, r: tower.range };
+  return (
+    <>
+      <Circle {...circle} color={colors.rangeFill} />
+      <Circle {...circle} color={colors.text} style="stroke" strokeWidth={4} />
     </>
   );
 }

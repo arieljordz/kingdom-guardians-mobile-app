@@ -1,10 +1,15 @@
 import type { GameSnapshot } from '@/engine/snapshot';
 
 /** The parts of a snapshot shown as text. Excludes anything that changes every frame. */
-export type HudState = Omit<GameSnapshot, 'enemies' | 'elapsedSeconds'>;
+export type HudState = Omit<GameSnapshot, 'enemies' | 'projectiles' | 'elapsedSeconds'>;
 
 export function toHudState(snapshot: GameSnapshot): HudState {
-  const { enemies: _enemies, elapsedSeconds: _elapsedSeconds, ...rest } = snapshot;
+  const {
+    enemies: _enemies,
+    projectiles: _projectiles,
+    elapsedSeconds: _elapsedSeconds,
+    ...rest
+  } = snapshot;
   return { ...rest, countdownSeconds: Math.ceil(rest.countdownSeconds) };
 }
 

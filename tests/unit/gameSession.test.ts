@@ -1,5 +1,6 @@
 import { GameSession } from '@/application/GameSession';
 import { getCatalog } from '@/content';
+import { getBuildOptions } from '@/presentation/game/buildOptions';
 import { getStartWaveLabel, isSameHud, toHudState } from '@/presentation/game/hud';
 
 const level = getCatalog().levels[0]!;
@@ -23,6 +24,25 @@ describe('GameSession', () => {
     session.dispatch({ type: 'RESUME' });
     playFrames(session, 60);
     expect(session.getSnapshot().elapsedSeconds).toBeGreaterThan(suspended.elapsedSeconds);
+  });
+});
+
+describe('build options', () => {
+  const { towers } = getCatalog();
+
+  it('shows how much gold is missing', () => {
+    const options = getBuildOptions(towers, 130);
+    expect(options.map((option) => [option.tower.id, option.missingGold])).toEqual([
+      ['archer', 0],
+      ['mage', 20],
+      ['cannon', 45],
+      ['frost', 0],
+    ]);
+  });
+
+  it('offers only the towers a pad allows', () => {
+    const options = getBuildOptions(towers, 500, ['mage']);
+    expect(options.map((option) => option.tower.id)).toEqual(['mage']);
   });
 });
 

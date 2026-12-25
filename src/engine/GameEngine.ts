@@ -1,13 +1,21 @@
-import type { EnemyDefinition } from '@/content/schemas/enemy';
 import type { LevelDefinition } from '@/content/schemas/level';
 
 import type { GameCommand, GameplayCommand } from './commands';
 import type { GameEvent } from './events';
-import { createLevelPlan, type LevelPlan } from './levelPlan';
-import { createSnapshot, type GameSnapshot } from './snapshot';
+import { createLevelPlan, type EngineContent, type LevelPlan } from './levelPlan';
+import {
+  createSnapshot,
+  createTowerSnapshots,
+  type GameSnapshot,
+  type TowerSnapshot,
+} from './snapshot';
 import { isOver, type GameSpeed, type GameState } from './state';
+import { buildTower } from './systems/buildSystem';
+import { resolveDeaths } from './systems/damageSystem';
 import { moveEnemies, resolveEscapes } from './systems/movementSystem';
 import { resolveOutcome } from './systems/outcomeSystem';
+import { updateProjectiles } from './systems/projectileSystem';
+import { setTargeting, updateTowers } from './systems/towerSystem';
 import { startWave, updateWaves } from './systems/waveSystem';
 
 export class GameEngine {
@@ -15,11 +23,13 @@ export class GameEngine {
   private readonly state: GameState;
   private commands: GameplayCommand[] = [];
   private events: GameEvent[] = [];
+  /** Rebuilt only when a command runs, so the UI can compare it by reference. */
+  private towerSnapshots: readonly TowerSnapshot[] = [];
   private paused = false;
   private currentSpeed: GameSpeed = 1;
 
-  constructor(level: LevelDefinition, enemies: readonly EnemyDefinition[]) {
-    this.plan = createLevelPlan(level, enemies);
+  constructor(level: LevelDefinition, content: EngineContent) {
+    this.plan = createLevelPlan(level, content);
     this.state = {
       phase: 'ready',
       elapsedSeconds: 0,
@@ -33,7 +43,11 @@ export class GameEngine {
         spawnedCount: 0,
       },
       enemies: new Map(),
+      towers: new Map(),
+      projectiles: new Map(),
       nextEnemyNumber: 1,
+      nextTowerNumber: 1,
+      nextProjectileNumber: 1,
     };
   }
 
@@ -58,7 +72,7 @@ export class GameEngine {
       case 'SET_SPEED':
         this.currentSpeed = command.speed;
         return true;
-      case 'START_WAVE':
+      default:
         if (this.paused) return false;
         this.commands.push(command);
         return true;
@@ -74,7 +88,10 @@ export class GameEngine {
     if (this.state.phase === 'playing') this.state.elapsedSeconds += deltaSeconds;
     updateWaves(this.state, this.plan, deltaSeconds, emit);
     moveEnemies(this.state, this.plan, deltaSeconds);
-    resolveEscapes(this.state, this.plan, emit);
+    updateTowers(this.state, this.plan, deltaSeconds, emit);
+    updateProjectiles(this.state, deltaSeconds, emit);
+    resolveDeaths(this.state, emit);
+    resolveEscapes(this.state, emit);
     resolveOutcome(this.state, this.plan, emit);
   }
 
@@ -86,10 +103,17 @@ export class GameEngine {
   }
 
   getSnapshot(): GameSnapshot {
-    return createSnapshot(this.state, this.plan, this.paused, this.currentSpeed);
+    return createSnapshot(
+      this.state,
+      this.plan,
+      this.towerSnapshots,
+      this.paused,
+      this.currentSpeed,
+    );
   }
 
   private applyCommands(emit: (event: GameEvent) => void): void {
+    if (this.commands.length === 0) return;
     const queued = this.commands;
     this.commands = [];
     for (const command of queued) {
@@ -97,7 +121,14 @@ export class GameEngine {
         case 'START_WAVE':
           startWave(this.state, this.plan, emit);
           break;
+        case 'BUILD_TOWER':
+          buildTower(this.state, this.plan, command.padId, command.towerDefinitionId, emit);
+          break;
+        case 'SET_TOWER_TARGETING':
+          setTargeting(this.state, command.towerId, command.targeting);
+          break;
       }
     }
+    this.towerSnapshots = createTowerSnapshots(this.state, this.plan);
   }
 }

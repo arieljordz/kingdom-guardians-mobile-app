@@ -1,6 +1,8 @@
 import type { EnemyDefinition } from '@/content/schemas/enemy';
 import type { LevelDefinition } from '@/content/schemas/level';
+import type { TowerDefinition } from '@/content/schemas/tower';
 
+import type { Vec2 } from './math/geometry';
 import { createRoute, type Route } from './math/route';
 import { normalizedToMap } from './math/viewport';
 
@@ -17,20 +19,31 @@ export interface PlannedWave {
   readonly spawns: readonly PlannedSpawn[];
 }
 
+export interface PlannedPad {
+  readonly position: Vec2;
+  /** Undefined allows every tower. */
+  readonly allowedTowerIds?: readonly string[];
+}
+
+/** The definitions a level can refer to. */
+export interface EngineContent {
+  readonly enemies: readonly EnemyDefinition[];
+  readonly towers: readonly TowerDefinition[];
+}
+
 /** Level content prepared once for the simulation. Never changes during play. */
 export interface LevelPlan {
   readonly levelId: string;
   readonly startingGold: number;
   readonly startingLives: number;
   readonly routes: ReadonlyMap<string, Route>;
+  readonly pads: ReadonlyMap<string, PlannedPad>;
+  readonly towers: ReadonlyMap<string, TowerDefinition>;
   readonly waves: readonly PlannedWave[];
 }
 
-export function createLevelPlan(
-  level: LevelDefinition,
-  enemies: readonly EnemyDefinition[],
-): LevelPlan {
-  const enemiesById = new Map(enemies.map((enemy) => [enemy.id, enemy]));
+export function createLevelPlan(level: LevelDefinition, content: EngineContent): LevelPlan {
+  const enemiesById = new Map(content.enemies.map((enemy) => [enemy.id, enemy]));
   const routes = new Map(
     level.paths.map((path) => [path.id, createRoute(path.waypoints.map(normalizedToMap))]),
   );
@@ -58,6 +71,13 @@ export function createLevelPlan(
     startingGold: level.startingGold,
     startingLives: level.startingLives,
     routes,
+    pads: new Map(
+      level.buildPads.map((pad) => [
+        pad.id,
+        { position: normalizedToMap(pad.position), allowedTowerIds: pad.allowedTowerIds },
+      ]),
+    ),
+    towers: new Map(content.towers.map((tower) => [tower.id, tower])),
     waves,
   };
 }

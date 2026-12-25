@@ -3,15 +3,18 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { getCatalog } from '@/content';
 import type { LevelDefinition } from '@/content/schemas/level';
 import { GameButton } from '@/presentation/components/GameButton';
 import { colors, spacing } from '@/presentation/theme/theme';
 import { useBattlefieldStore } from '@/store/battlefieldStore';
 
 import { Battlefield } from './Battlefield';
+import { getBuildOptions } from './buildOptions';
+import { BuildPanel } from './BuildPanel';
 import { GameOverlay } from './GameOverlay';
 import { getStartWaveLabel } from './hud';
-import { PadPanel } from './PadPanel';
+import { TowerPanel } from './TowerPanel';
 import { useGameSession } from './useGameSession';
 
 export function GameScreen({ level }: { level: LevelDefinition }) {
@@ -27,10 +30,12 @@ export function GameScreen({ level }: { level: LevelDefinition }) {
 
 function GameAttempt({ level, onRestart }: { level: LevelDefinition; onRestart: () => void }) {
   const router = useRouter();
-  const { hud, enemyPicture, dispatch } = useGameSession(level);
+  const { hud, battlePicture, dispatch } = useGameSession(level);
   const selectedPadId = useBattlefieldStore((state) => state.selectedPadId);
   const selectPad = useBattlefieldStore((state) => state.selectPad);
-  const selectedIndex = level.buildPads.findIndex((pad) => pad.id === selectedPadId);
+  const selectedPad = level.buildPads.find((pad) => pad.id === selectedPadId);
+  const selectedTower = hud.towers.find((tower) => tower.padId === selectedPadId);
+  const { towers } = getCatalog();
   const startWaveLabel = getStartWaveLabel(hud);
 
   useEffect(() => () => selectPad(null), [selectPad]);
@@ -57,16 +62,36 @@ function GameAttempt({ level, onRestart }: { level: LevelDefinition; onRestart: 
       <View style={styles.field}>
         <Battlefield
           level={level}
-          enemyPicture={enemyPicture}
+          battlePicture={battlePicture}
+          towers={hud.towers}
           selectedPadId={selectedPadId}
           onSelectPad={selectPad}
         />
-        {selectedIndex >= 0 && <PadPanel padNumber={selectedIndex + 1} />}
-        {startWaveLabel && (
-          <View style={styles.startWave}>
+        <View pointerEvents="box-none" style={styles.controls}>
+          {selectedPad && !selectedTower && (
+            <BuildPanel
+              options={getBuildOptions(towers, hud.gold, selectedPad.allowedTowerIds)}
+              onBuild={(towerDefinitionId) =>
+                dispatch({ type: 'BUILD_TOWER', padId: selectedPad.id, towerDefinitionId })
+              }
+            />
+          )}
+          {selectedTower && (
+            <TowerPanel
+              name={
+                towers.find((tower) => tower.id === selectedTower.definitionId)?.name ?? 'Tower'
+              }
+              tower={selectedTower}
+              onSetTargeting={(targeting) =>
+                dispatch({ type: 'SET_TOWER_TARGETING', towerId: selectedTower.id, targeting })
+              }
+            />
+          )}
+          <View pointerEvents="none" style={styles.spacer} />
+          {startWaveLabel && (
             <GameButton label={startWaveLabel} onPress={() => dispatch({ type: 'START_WAVE' })} />
-          </View>
-        )}
+          )}
+        </View>
       </View>
       <GameOverlay
         hud={hud}
@@ -84,5 +109,13 @@ const styles = StyleSheet.create({
   spacer: { flex: 1 },
   stat: { color: colors.text, fontSize: 16, fontWeight: '700' },
   field: { flex: 1 },
-  startWave: { position: 'absolute', right: spacing.md, bottom: spacing.md },
+  controls: {
+    position: 'absolute',
+    left: spacing.md,
+    right: spacing.md,
+    bottom: spacing.sm,
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: spacing.sm,
+  },
 });

@@ -13,6 +13,7 @@ export const colors = {
   padEdge: '#33373D',
   padMark: '#FFFFFF',
   hero: '#2F5DA8',
+  rangeFill: 'rgba(255, 255, 255, 0.18)',
 } as const;
 
 export const spacing = { sm: 8, md: 16, lg: 24 } as const;

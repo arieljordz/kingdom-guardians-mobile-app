@@ -31,6 +31,8 @@ export const towerSchema = z.strictObject({
   description: z.string().min(1),
   damageType: damageTypeSchema,
   targets: z.array(movementClassSchema).min(1),
+  /** Map units per second. */
+  projectileSpeed: positiveNumber,
   tiers: z.array(towerTierSchema).length(TOWER_TIER_COUNT),
 });
 

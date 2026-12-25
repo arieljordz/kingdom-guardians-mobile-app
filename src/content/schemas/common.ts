@@ -28,4 +28,5 @@ export const contentBase = {
 };
 
 export type NormalizedPoint = z.infer<typeof normalizedPointSchema>;
+export type DamageType = z.infer<typeof damageTypeSchema>;
 export type MovementClass = z.infer<typeof movementClassSchema>;

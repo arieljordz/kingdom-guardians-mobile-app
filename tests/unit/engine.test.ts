@@ -6,8 +6,8 @@ import { FIXED_STEP_SECONDS, GameLoop, MAX_STEPS_PER_FRAME } from '@/engine/Game
 import { createRoute, locateOnRoute } from '@/engine/math/route';
 import { MAX_ACTIVE_ENEMIES } from '@/engine/systems/waveSystem';
 
-const { levels, enemies } = getCatalog();
-const baseLevel = levels[0]!;
+const content = getCatalog();
+const baseLevel = content.levels[0]!;
 const GOBLIN_SPEED = 95;
 
 type Wave = LevelDefinition['waves'][number];
@@ -37,7 +37,7 @@ function makeEngine(waves: Wave[], startingLives = 20): GameEngine {
     ],
     waves,
   };
-  return new GameEngine(level, enemies);
+  return new GameEngine(level, content);
 }
 
 function run(engine: GameEngine, seconds: number): GameEvent[] {
@@ -216,7 +216,7 @@ describe('pause, speed and timing', () => {
 
   it('is deterministic for the bundled level', () => {
     const playLevel = () => {
-      const engine = new GameEngine(baseLevel, enemies);
+      const engine = new GameEngine(baseLevel, content);
       engine.dispatch({ type: 'START_WAVE' });
       return { events: run(engine, 120), snapshot: engine.getSnapshot() };
     };

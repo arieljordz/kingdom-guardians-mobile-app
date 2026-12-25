@@ -2,12 +2,10 @@ import type { EmitEvent } from '../events';
 import type { LevelPlan, PlannedSpawn } from '../levelPlan';
 import { locateOnRoute } from '../math/route';
 import type { GameState } from '../state';
+import { TIME_EPSILON } from '../time';
 
 /** Spawns wait for space when this many enemies are active. */
 export const MAX_ACTIVE_ENEMIES = 100;
-
-/** Absorbs floating-point drift when comparing accumulated tick time. */
-const TIME_EPSILON = 1e-6;
 
 /** Starts the pending wave. Does nothing while a wave is already running. */
 export function startWave(state: GameState, plan: LevelPlan, emit: EmitEvent): void {
@@ -58,11 +56,16 @@ function spawnEnemy(
     id,
     definitionId: enemy.id,
     pathId,
+    routeLength: route.length,
+    movementClass: enemy.movementClass,
+    resistances: enemy.resistances,
     speed: enemy.speed,
     leakDamage: enemy.leakDamage,
+    goldReward: enemy.goldReward,
     maxHealth: enemy.maxHealth,
     health: enemy.maxHealth,
     distanceTravelled: 0,
+    slow: null,
     ...locateOnRoute(route, 0),
   });
   emit({ type: 'EnemySpawned', enemyId: id, definitionId: enemy.id });

@@ -8,7 +8,9 @@ import {
 } from '@shopify/react-native-skia';
 
 import { MAP_HEIGHT, MAP_WIDTH } from '@/engine/math/viewport';
-import type { EnemySnapshot } from '@/engine/snapshot';
+import type { GameSnapshot } from '@/engine/snapshot';
+
+import { getTowerLook } from './towerLooks';
 
 /** Each enemy has its own shape as well as color, so color is never the only cue. */
 const ENEMY_LOOKS: Record<string, { sides: number; radius: number; color: string }> = {
@@ -22,8 +24,10 @@ const ENEMY_LOOKS: Record<string, { sides: number; radius: number; color: string
 const FALLBACK_LOOK = { sides: 12, radius: 24, color: '#B3261E' };
 
 const HEALTH_BAR = { width: 48, height: 7, gap: 10 };
+const SLOW_RING_GAP = 9;
+const PROJECTILE_RADIUS = 9;
 
-export type EnemyPainter = (enemies: readonly EnemySnapshot[]) => SkPicture;
+export type BattlePainter = (battle: Pick<GameSnapshot, 'enemies' | 'projectiles'>) => SkPicture;
 
 function polygonPath(sides: number, radius: number): SkPath {
   const points = Array.from({ length: sides }, (_, index) => {
@@ -50,8 +54,8 @@ function createSprite(look: { sides: number; radius: number; color: string }) {
   };
 }
 
-/** Builds shapes and paints once, then draws all enemies into one picture per frame. */
-export function createEnemyPainter(): EnemyPainter {
+/** Builds shapes and paints once, then draws everything that moves into one picture per frame. */
+export function createBattlePainter(): BattlePainter {
   const sprites = new Map(
     Object.entries(ENEMY_LOOKS).map(([id, look]) => [id, createSprite(look)]),
   );
@@ -59,18 +63,32 @@ export function createEnemyPainter(): EnemyPainter {
   const outline = fillPaint('#1B1B1B');
   outline.setStyle(PaintStyle.Stroke);
   outline.setStrokeWidth(5);
+  const slowRing = fillPaint('#9FE3FF');
+  slowRing.setStyle(PaintStyle.Stroke);
+  slowRing.setStrokeWidth(5);
+  const projectileFills = new Map<string, SkPaint>();
+  const projectileFill = (towerDefinitionId: string) => {
+    let paint = projectileFills.get(towerDefinitionId);
+    if (!paint) {
+      paint = fillPaint(getTowerLook(towerDefinitionId).color);
+      projectileFills.set(towerDefinitionId, paint);
+    }
+    return paint;
+  };
+  const projectileEdge = fillPaint('#FFFFFF');
   const barBack = fillPaint('#1B1B1B');
   const barFill = fillPaint('#F6F1E1');
 
-  return (enemies) =>
+  return ({ enemies, projectiles }) =>
     createPicture(
       (canvas) => {
-        for (const { definitionId, position, healthFraction } of enemies) {
+        for (const { definitionId, position, healthFraction, isSlowed } of enemies) {
           const sprite = sprites.get(definitionId) ?? fallback;
           canvas.save();
           canvas.translate(position.x, position.y);
           canvas.drawPath(sprite.path, sprite.fill);
           canvas.drawPath(sprite.path, outline);
+          if (isSlowed) canvas.drawCircle(0, 0, sprite.radius + SLOW_RING_GAP, slowRing);
           if (healthFraction < 1) {
             const { width, height, gap } = HEALTH_BAR;
             const top = -sprite.radius - gap - height;
@@ -81,6 +99,15 @@ export function createEnemyPainter(): EnemyPainter {
             );
           }
           canvas.restore();
+        }
+        for (const { towerDefinitionId, position } of projectiles) {
+          canvas.drawCircle(position.x, position.y, PROJECTILE_RADIUS + 3, projectileEdge);
+          canvas.drawCircle(
+            position.x,
+            position.y,
+            PROJECTILE_RADIUS,
+            projectileFill(towerDefinitionId),
+          );
         }
       },
       { width: MAP_WIDTH, height: MAP_HEIGHT },

@@ -11,7 +11,7 @@ export class GameSession {
   private readonly loop: GameLoop;
 
   constructor(level: LevelDefinition) {
-    this.engine = new GameEngine(level, getCatalog().enemies);
+    this.engine = new GameEngine(level, getCatalog());
     this.loop = new GameLoop(this.engine);
   }
 

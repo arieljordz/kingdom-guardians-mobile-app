@@ -139,12 +139,12 @@ Tower target candidates must:
 - satisfy any status/visibility rules.
 
 Targeting strategies:
-- First: enemy with greatest path progress.
-- Last: enemy with least path progress.
+- First: enemy closest to the exit along its route, so routes of different lengths compare fairly.
+- Last: enemy farthest from the exit along its route.
 - Strongest: highest current health.
 - Closest: smallest distance to tower.
 
-Tie-break deterministically by stable entity ID. Reacquire target when target dies, exits range or becomes invalid.
+Break ties by spawn order (lowest entity number). A tower keeps its target while it stays valid; changing the policy makes it choose again. Reacquire target when target dies, exits range or becomes invalid.
 
 ### 9. Attack and projectile model
 
@@ -158,7 +158,7 @@ Tower attack definitions include:
 - optional area radius,
 - optional status effect.
 
-Use simulation-time cooldowns. A projectile stores source ID, target ID, position, speed, damage packet and optional area radius. Define what happens if a target dies before impact (recommended: projectile continues to last known position or retargets only if its definition explicitly permits).
+Use simulation-time cooldowns. A projectile stores source ID, target ID, position, speed, damage packet and optional area radius. A projectile follows its target. If the target is gone, it continues to the target's last position: area shots still explode there, and single-target shots miss. Projectiles never retarget. An area hit affects every enemy in the radius that the tower is allowed to target. At most 200 projectiles may be active; towers hold fire above that.
 
 ### 10. Damage and status effects
 
@@ -172,6 +172,8 @@ Damage resolution pipeline:
 7. Resolve death exactly once.
 
 Status effects must define duration, tick interval, stacking policy (refresh, stack, replace or ignore), and source attribution. Avoid ambiguous stacking.
+
+Slow does not stack: an equal or stronger slow replaces the current one and restarts its duration; a weaker one is ignored.
 
 ### 11. Hero simulation
 

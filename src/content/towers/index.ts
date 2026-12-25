@@ -8,6 +8,7 @@ export const towers: TowerDefinition[] = [
     description: 'Fast shots at a single target. Weak against armor.',
     damageType: 'physical',
     targets: ['ground', 'air'],
+    projectileSpeed: 700,
     tiers: [
       {
         cost: 100,
@@ -36,6 +37,7 @@ export const towers: TowerDefinition[] = [
     description: 'Magic bolts that cut through armor.',
     damageType: 'magic',
     targets: ['ground', 'air'],
+    projectileSpeed: 550,
     tiers: [
       {
         cost: 150,
@@ -64,6 +66,7 @@ export const towers: TowerDefinition[] = [
     description: 'Slow area blasts. Cannot hit flying enemies.',
     damageType: 'explosive',
     targets: ['ground'],
+    projectileSpeed: 400,
     tiers: [
       {
         cost: 175,
@@ -95,6 +98,7 @@ export const towers: TowerDefinition[] = [
     description: 'Chills groups of enemies to slow them down.',
     damageType: 'magic',
     targets: ['ground', 'air'],
+    projectileSpeed: 500,
     tiers: [
       {
         cost: 125,
