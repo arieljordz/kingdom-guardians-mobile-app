@@ -1,6 +1,7 @@
+import { useKeepAwake } from 'expo-keep-awake';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { BackHandler, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { findLevel, getCampaignOrder, getCatalog } from '@/content';
@@ -70,6 +71,18 @@ function GameAttempt({ level, onHideTips, onRestart }: GameAttemptProps) {
 
   useEffect(() => () => select(null), [select]);
 
+  // Back opens or closes the pause menu, so a battle is never lost by accident.
+  const { isPaused } = hud;
+  const isFinished = finished !== null;
+  useEffect(() => {
+    if (isFinished) return;
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      dispatch({ type: isPaused ? 'RESUME' : 'PAUSE' });
+      return true;
+    });
+    return () => subscription.remove();
+  }, [dispatch, isFinished, isPaused]);
+
   const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
   const handleTap = (position: Vec2, padId: string | null) => {
@@ -84,6 +97,7 @@ function GameAttempt({ level, onHideTips, onRestart }: GameAttemptProps) {
 
   return (
     <SafeAreaView style={styles.root}>
+      {!isPaused && !isFinished && <KeepScreenOn />}
       <TopBar hud={hud} dispatch={dispatch} />
       <View style={styles.main}>
         <View style={styles.field}>
@@ -148,6 +162,12 @@ function GameAttempt({ level, onHideTips, onRestart }: GameAttemptProps) {
       )}
     </SafeAreaView>
   );
+}
+
+/** Players may watch a whole wave without touching the screen. */
+function KeepScreenOn() {
+  useKeepAwake();
+  return null;
 }
 
 interface ControlProps {

@@ -55,7 +55,7 @@ export const enemies: EnemyDefinition[] = [
     maxHealth: 160,
     speed: 55,
     resistances: {
-      physical: 0.3,
+      physical: 0.6,
       magic: 0,
       explosive: 0.1,
     },
@@ -70,14 +70,14 @@ export const enemies: EnemyDefinition[] = [
   {
     schemaVersion: 1,
     id: 'troll',
-    description: 'Slow with a lot of health. Slow it further and focus fire.',
+    description: 'Slow, armored and tough. Use magic, and slow it with Frost.',
     name: 'Troll',
     movementClass: 'ground',
     isBoss: false,
     maxHealth: 420,
     speed: 38,
     resistances: {
-      physical: 0.2,
+      physical: 0.5,
       magic: 0,
       explosive: 0.2,
     },
@@ -116,7 +116,7 @@ export const enemies: EnemyDefinition[] = [
     maxHealth: 2200,
     speed: 28,
     resistances: {
-      physical: 0.25,
+      physical: 0.5,
       magic: 0.1,
       explosive: 0.25,
     },

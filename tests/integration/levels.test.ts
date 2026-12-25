@@ -120,6 +120,29 @@ describe('MVP levels', () => {
     expect(play(id, []).phase).toBe('defeat');
   });
 
+  // Levels with armored enemies must reward mixing towers.
+  it.each(['mill-crossing', 'twin-roads', 'guardian-grove'])(
+    '%s goes worse with only archers than with mixed towers',
+    (id) => {
+      const plan = SENSIBLE_PLANS[id]!;
+      const planned = plan.filter((order) => order.startsWith('build'));
+      const { buildPads } = content.levels.find((level) => level.id === id)!;
+      const pads = Array.from(
+        new Set([
+          ...planned.map((order) => order.split(' ')[1]!),
+          ...buildPads.map((pad) => pad.id),
+        ]),
+      );
+      const upgrades = pads.map((padId): Order => `upgrade ${padId}`);
+      const onlyArchers = play(id, [
+        ...pads.map((padId): Order => `build ${padId} archer`),
+        ...upgrades,
+        ...upgrades,
+      ]);
+      expect(onlyArchers.lives).toBeLessThan(play(id, plan).lives);
+    },
+  );
+
   it.each(Object.keys(SENSIBLE_PLANS).slice(1))('%s is lost with one lone archer', (id) => {
     expect(play(id, ['build pad-2 archer']).phase).toBe('defeat');
   });

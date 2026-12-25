@@ -224,10 +224,10 @@ Distances use logical map units (the map is 1600 × 900). Speeds are units per s
 |---|---|---|---|---|---|---|
 | Goblin | 50 | 95 | 0% / 0% / 0% | 8 | 1 | 4 per 1.0 s |
 | Skeleton | 70 | 70 | 10% / 0% / 0% | 9 | 1 | 5 per 1.0 s |
-| Orc | 160 | 55 | 30% / 0% / 10% | 16 | 2 | 10 per 1.2 s |
-| Troll | 420 | 38 | 20% / 0% / 20% | 35 | 3 | 20 per 1.6 s |
+| Orc | 160 | 55 | 60% / 0% / 10% | 16 | 2 | 10 per 1.2 s |
+| Troll | 420 | 38 | 50% / 0% / 20% | 35 | 3 | 20 per 1.6 s |
 | Flying monster | 90 | 80 | 0% / 20% / 0% | 14 | 1 | None |
-| Forest Guardian | 2200 | 28 | 25% / 10% / 25% | 150 | 10 | 35 per 1.8 s |
+| Forest Guardian | 2200 | 28 | 50% / 10% / 25% | 150 | 10 | 35 per 1.8 s |
 
 **Sir Aldric:** health 300, speed 130, damage 18 physical, cooldown 0.9, attack range 60, respawn 15 s.
 

@@ -12,7 +12,10 @@ export default function RootLayout() {
       <StatusBar hidden />
       <StartupGate>
         <MusicController />
-        <Stack screenOptions={{ headerShown: false }} />
+        <Stack screenOptions={{ headerShown: false }}>
+          {/* A swipe from the edge must not end a battle. */}
+          <Stack.Screen name="game/[levelId]" options={{ gestureEnabled: false }} />
+        </Stack>
       </StartupGate>
     </GestureHandlerRootView>
   );
