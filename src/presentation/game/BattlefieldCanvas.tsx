@@ -25,13 +25,20 @@ import type { TowerSnapshot } from '@/engine/snapshot';
 import { colors, duration, easeOut } from '@/presentation/theme';
 
 import type { BattleArt } from './battleArt';
-import { findTappedPad, layoutPads, TOWER_BODY_OFFSET } from './battlefieldLayout';
+import { TOWER_ATTACKS } from './battleManifest';
+import {
+  findTappedPad,
+  layoutPads,
+  PAD_SIZE,
+  PAD_WIDTH,
+  TOWER_BODY_OFFSET,
+  TOWER_RADIUS,
+  TOWER_WIDTH,
+} from './battlefieldLayout';
 import { ANCHORS } from './sprites';
+import { getTowerImage } from './spriteSet';
 import { createTerrainImage, createTerrainPicture } from './terrainPicture';
-
-/** The foundation of a tower is the same stone as its empty pad. */
-const PAD_WIDTH = 160;
-const TOWER_WIDTH = PAD_WIDTH;
+import { getTowerColor } from './towerLooks';
 
 interface BattlefieldCanvasProps {
   level: LevelDefinition;
@@ -117,10 +124,14 @@ export const BattlefieldCanvas = memo(function BattlefieldCanvas({
               return (
                 <AnchoredImage
                   key={id}
-                  image={art.scenery[isHighlighted ? 'pad-open' : 'pad']}
+                  image={art.get(isHighlighted ? 'scenery/pad-open' : 'scenery/pad')}
                   position={position}
                   width={isHighlighted ? PAD_WIDTH * 1.08 : PAD_WIDTH}
                   anchor={ANCHORS.pad}
+                  fallback={{
+                    radius: PAD_SIZE / 2,
+                    color: isHighlighted ? colors.battlefield.range : colors.status.disabled,
+                  }}
                 />
               );
             })}
@@ -129,8 +140,12 @@ export const BattlefieldCanvas = memo(function BattlefieldCanvas({
               <Tower
                 key={`${tower.id}-${tower.level}`}
                 tower={tower}
-                image={art.towers.get(tower.definitionId)?.[tower.level - 1]}
-                isAnimated={!hasReducedEffects}
+                image={getTowerImage(art, tower.definitionId, tower.level)}
+                // A turning part is drawn on top at full height, so its base cannot grow.
+                isAnimated={
+                  !hasReducedEffects &&
+                  TOWER_ATTACKS[tower.definitionId]?.restDirection === undefined
+                }
               />
             ))}
             <Picture picture={battlePicture} />
@@ -142,13 +157,18 @@ export const BattlefieldCanvas = memo(function BattlefieldCanvas({
 });
 
 interface AnchoredImageProps {
-  image: SkImage;
+  image: SkImage | undefined;
   position: Vec2;
   width: number;
   anchor: Vec2;
+  /** The circle that stands in for a picture that could not be loaded. */
+  fallback: { radius: number; color: string };
 }
 
-function AnchoredImage({ image, position, width, anchor }: AnchoredImageProps) {
+function AnchoredImage({ image, position, width, anchor, fallback }: AnchoredImageProps) {
+  if (!image) {
+    return <Circle cx={position.x} cy={position.y} r={fallback.radius} color={fallback.color} />;
+  }
   const height = (width * image.height()) / image.width();
   return (
     <Image
@@ -175,7 +195,6 @@ function Tower({ tower, image, isAnimated }: TowerProps) {
     growth.set(withTiming(1, { duration: duration.normal, easing: easeOut }));
   }, [growth]);
   const transform = useDerivedValue(() => [{ scaleY: growth.value }]);
-  if (!image) return null;
   return (
     <Group origin={tower.position} transform={transform}>
       <AnchoredImage
@@ -183,6 +202,7 @@ function Tower({ tower, image, isAnimated }: TowerProps) {
         position={tower.position}
         width={TOWER_WIDTH}
         anchor={ANCHORS.tower}
+        fallback={{ radius: TOWER_RADIUS * 0.8, color: getTowerColor(tower.definitionId) }}
       />
     </Group>
   );

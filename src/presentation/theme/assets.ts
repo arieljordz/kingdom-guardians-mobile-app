@@ -1,7 +1,7 @@
 import type { ImageSourcePropType } from 'react-native';
 
 /** Every picture in the game. Drawn by `npm run generate:art`; replace a file to replace its art. */
-type Picture = Extract<ImageSourcePropType, number>;
+export type Picture = Extract<ImageSourcePropType, number>;
 
 export const icons = {
   back: require('../../../assets/icons/back.png'),
@@ -68,6 +68,38 @@ export const towerArt: Record<string, readonly [Picture, Picture, Picture]> = {
   ],
 };
 
+/** Towers turning and firing, to lay over the still pictures. See TOWER_ATTACKS. */
+export const towerAttackArt: Record<string, readonly Picture[]> = {
+  archer: [
+    require('../../../assets/towers/archer/level-1-attack.webp'),
+    require('../../../assets/towers/archer/level-2-attack.webp'),
+  ],
+  mage: [
+    require('../../../assets/towers/mage/level-1-attack.webp'),
+    require('../../../assets/towers/mage/level-2-attack.webp'),
+    require('../../../assets/towers/mage/level-3-attack.webp'),
+  ],
+  cannon: [
+    require('../../../assets/towers/cannon/level-1-attack.webp'),
+    require('../../../assets/towers/cannon/level-2-attack.webp'),
+    require('../../../assets/towers/cannon/level-3-attack.webp'),
+  ],
+  frost: [
+    require('../../../assets/towers/frost/level-1-attack.webp'),
+    require('../../../assets/towers/frost/level-2-attack.webp'),
+    require('../../../assets/towers/frost/level-3-attack.webp'),
+  ],
+};
+
+/** Towers without the part that turns, to lay their attack pictures over. */
+export const towerBaseArt: Record<string, readonly Picture[]> = {
+  cannon: [
+    require('../../../assets/towers/cannon/level-1-base.png'),
+    require('../../../assets/towers/cannon/level-2-base.png'),
+    require('../../../assets/towers/cannon/level-3-base.png'),
+  ],
+};
+
 export function getTowerArt(towerDefinitionId: string, level: number): Picture {
   return towerArt[towerDefinitionId]?.[level - 1] ?? icons.warning;
 }
@@ -91,13 +123,33 @@ export const enemyWalkArt: Record<string, Picture> = {
   'forest-guardian': require('../../../assets/enemies/forest-guardian-walk.png'),
 };
 
+/** Enemies without one burst into dots instead. */
+export const enemyDefeatArt: Record<string, Picture> = {
+  goblin: require('../../../assets/enemies/goblin-defeat.webp'),
+  skeleton: require('../../../assets/enemies/skeleton-defeat.webp'),
+  orc: require('../../../assets/enemies/orc-defeat.webp'),
+  troll: require('../../../assets/enemies/troll-defeat.webp'),
+  'flying-monster': require('../../../assets/enemies/flying-monster-defeat.webp'),
+  'forest-guardian': require('../../../assets/enemies/forest-guardian-defeat.webp'),
+};
+
 export function getEnemyArt(enemyId: string): Picture {
   return enemyArt[enemyId] ?? icons.enemies;
 }
 
-export const heroArt: Record<string, { readonly unit: Picture; readonly portrait: Picture }> = {
+interface HeroArt {
+  readonly unit: Picture;
+  readonly portrait: Picture;
+  /** Without these, the hero keeps the still picture. */
+  readonly walk?: Picture;
+  readonly attack?: Picture;
+}
+
+export const heroArt: Record<string, HeroArt> = {
   'sir-aldric': {
     unit: require('../../../assets/heroes/sir-aldric/unit.png'),
+    walk: require('../../../assets/heroes/sir-aldric/unit-walk.webp'),
+    attack: require('../../../assets/heroes/sir-aldric/unit-attack.webp'),
     portrait: require('../../../assets/heroes/sir-aldric/portrait.png'),
   },
 };
@@ -105,6 +157,25 @@ export const heroArt: Record<string, { readonly unit: Picture; readonly portrait
 export function getHeroPortrait(heroId: string): Picture {
   return heroArt[heroId]?.portrait ?? icons.crown;
 }
+
+export const projectileArt: Record<string, Picture> = {
+  arrow: require('../../../assets/projectiles/arrow.png'),
+  'magic-orb': require('../../../assets/projectiles/magic-orb.png'),
+  cannonball: require('../../../assets/projectiles/cannonball.png'),
+  'ice-shard': require('../../../assets/projectiles/ice-shard.png'),
+};
+
+export const effectArt: Record<string, Picture> = {
+  'arrow-hit': require('../../../assets/effects/arrow-hit.webp'),
+  'magic-hit': require('../../../assets/effects/magic-hit.webp'),
+  explosion: require('../../../assets/effects/explosion.webp'),
+  'frost-hit': require('../../../assets/effects/frost-hit.webp'),
+  'shield-wall': require('../../../assets/effects/shield-wall.webp'),
+  rally: require('../../../assets/effects/rally.webp'),
+  'root-slam': require('../../../assets/effects/root-slam.webp'),
+  'build-dust': require('../../../assets/effects/build-dust.webp'),
+  upgrade: require('../../../assets/effects/upgrade.webp'),
+};
 
 export const scenery = {
   tree: require('../../../assets/scenery/tree.png'),
@@ -125,15 +196,11 @@ export const scenery = {
   'pad-open': require('../../../assets/scenery/pad-open.png'),
 } satisfies Record<string, Picture>;
 
-export type SceneryId = keyof typeof scenery;
-
 /** Repeating textures of the battlefield. */
 export const ground = {
   grass: require('../../../assets/scenery/ground/grass.jpg'),
   dirt: require('../../../assets/scenery/ground/dirt.jpg'),
 } satisfies Record<string, Picture>;
-
-export type GroundId = keyof typeof ground;
 
 export const backgrounds = {
   mainMenu: require('../../../assets/backgrounds/main-menu/castle.jpg'),

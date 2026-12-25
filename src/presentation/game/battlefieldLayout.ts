@@ -9,11 +9,17 @@ import {
 } from '@/engine/math/viewport';
 import { MIN_TOUCH_SIZE } from '@/presentation/theme/dimensions';
 
+import { WALK_SHEET } from './battleManifest';
+
 /** Sizes in logical map units. */
 export const ROAD_WIDTH = 70;
 const ROAD_CORNER_RADIUS = 64;
 export const PAD_SIZE = 96;
 export const TOWER_RADIUS = 56;
+/** The foundation of a tower is the same stone as its empty pad. */
+export const PAD_WIDTH = 160;
+export const TOWER_WIDTH = PAD_WIDTH;
+export const HERO_WIDTH = 142;
 /** How far above its pad the middle of a tower is drawn. */
 export const TOWER_BODY_OFFSET = 62;
 
@@ -27,20 +33,45 @@ const ENEMY_WIDTHS: Record<string, number> = {
   'forest-guardian': 236,
 };
 const DEFAULT_ENEMY_WIDTH = 112;
-/** How walking frames are laid out in a picture. Matches scripts/art/models/units.js. */
-export const WALK_SHEET = { columns: 4, frames: 12 };
-/** Map units an enemy covers in one cycle: two steps, or one wing beat. */
-const ENEMY_STRIDES: Record<string, number> = {
-  goblin: 50,
-  skeleton: 48,
-  orc: 48,
-  troll: 44,
+/** Map units a unit covers in one cycle: two steps, or one wing beat. */
+const STRIDES: Record<string, number> = {
+  goblin: 71,
+  skeleton: 70,
+  orc: 70,
+  troll: 64,
   'flying-monster': 52,
-  'forest-guardian': 46,
+  'forest-guardian': 71,
+  'sir-aldric': 94,
 };
-const DEFAULT_ENEMY_STRIDE = 48;
+const DEFAULT_STRIDE = 48;
 /** Where a unit's feet are, as a share of its picture's height. */
 export const UNIT_ANCHOR_Y = 0.78;
+
+/**
+ * Shots leave from the top of the tower. Single shots land on the body of their target, and those
+ * that hit an area land close to the ground. The simulation only knows the ground below them, so
+ * this is how far above it they are drawn.
+ */
+const SHOT_HEIGHTS: Record<string, { readonly start: number; readonly end: number }> = {
+  archer: { start: 70, end: 28 },
+  mage: { start: 86, end: 28 },
+  cannon: { start: 62, end: 10 },
+  frost: { start: 92, end: 10 },
+};
+const DEFAULT_SHOT_HEIGHT = { start: 70, end: 28 };
+const SHOT_DESCENT = 90;
+
+export function getShotHeight(towerId: string, travelled: number): number {
+  const { start, end } = SHOT_HEIGHTS[towerId] ?? DEFAULT_SHOT_HEIGHT;
+  return end + (start - end) * Math.max(1 - travelled / SHOT_DESCENT, 0);
+}
+
+/** Turns the direction on the ground into the one on the screen, where the shot also sinks. */
+export function getShotAngle(towerId: string, groundAngle: number, travelled: number): number {
+  const { start, end } = SHOT_HEIGHTS[towerId] ?? DEFAULT_SHOT_HEIGHT;
+  const sink = travelled < SHOT_DESCENT ? (start - end) / SHOT_DESCENT : 0;
+  return Math.atan2(Math.sin(groundAngle) + sink, Math.cos(groundAngle));
+}
 
 /** Entrances stand slightly inside the map, so they are visible on every screen. Roads end under them. */
 const ENTRANCE_INSET = 34;
@@ -60,11 +91,11 @@ export function getEnemyWidth(enemyId: string): number {
 }
 
 /**
- * The walking frame for the distance an enemy has covered. Distance instead of time keeps the
- * feet in step with the road when enemies are slowed, held, paused or played at double speed.
+ * The walking frame for the distance a unit has covered. Distance instead of time keeps the
+ * feet in step with the road when units are slowed, held, paused or played at double speed.
  */
-export function getWalkFrame(enemyId: string, travelled: number): number {
-  const cycles = travelled / (ENEMY_STRIDES[enemyId] ?? DEFAULT_ENEMY_STRIDE);
+export function getWalkFrame(unitId: string, travelled: number): number {
+  const cycles = travelled / (STRIDES[unitId] ?? DEFAULT_STRIDE);
   return Math.floor(cycles * WALK_SHEET.frames) % WALK_SHEET.frames;
 }
 

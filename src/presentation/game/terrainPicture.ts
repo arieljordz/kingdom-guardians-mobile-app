@@ -16,7 +16,7 @@ import {
 
 import type { LevelDefinition } from '@/content/schemas/level';
 import { screenToMap, type Viewport } from '@/engine/math/viewport';
-import { colors } from '@/presentation/theme';
+import { colors } from '@/presentation/theme/colors';
 
 import type { BattleArt } from './battleArt';
 import { layoutEntrances, layoutRoads, ROAD_WIDTH } from './battlefieldLayout';
@@ -37,9 +37,14 @@ const PATCH_SPACING = 260;
 /** Makes the edges of the road uneven: a bend of up to `size` every `length` units. */
 const ROAD_WOBBLE = { length: 26, size: 3.5 };
 
-function createTexturePaint(image: SkImage): SkPaint {
+/** A repeating picture, or a plain color without it. */
+function createTexturePaint(image: SkImage | undefined, color: string): SkPaint {
   const paint = Skia.Paint();
   paint.setAntiAlias(true);
+  if (!image) {
+    paint.setColor(Skia.Color(color));
+    return paint;
+  }
   paint.setShader(
     image.makeShaderOptions(TileMode.Repeat, TileMode.Repeat, FilterMode.Linear, MipmapMode.None),
   );
@@ -55,10 +60,13 @@ function createSoftPaint(color: string, blur: number, alpha: number): SkPaint {
   return paint;
 }
 
-function drawGrass(canvas: SkCanvas, { grass }: BattleArt['ground'], area: MapArea): void {
+function drawGrass(canvas: SkCanvas, art: BattleArt, area: MapArea): void {
   const { left, top, right, bottom } = area;
   const all = Skia.XYWHRect(left, top, right - left, bottom - top);
-  canvas.drawRect(all, createTexturePaint(grass));
+  canvas.drawRect(
+    all,
+    createTexturePaint(art.get('scenery/ground/grass'), colors.battlefield.grass),
+  );
   const sun = createSoftPaint(colors.battlefield.sunlight, 40, 0.2);
   const shade = createSoftPaint(colors.battlefield.shade, 40, 0.26);
   let row = 0;
@@ -72,14 +80,14 @@ function drawGrass(canvas: SkCanvas, { grass }: BattleArt['ground'], area: MapAr
   }
 }
 
-function drawRoads(canvas: SkCanvas, { dirt }: BattleArt['ground'], level: LevelDefinition): void {
+function drawRoads(canvas: SkCanvas, art: BattleArt, level: LevelDefinition): void {
   const roads = layoutRoads(level).flatMap((svg) => Skia.Path.MakeFromSVGString(svg) ?? []);
-  const { roadEdge, roadLight, shade } = colors.battlefield;
+  const { road: roadColor, roadEdge, roadLight, shade } = colors.battlefield;
   // Each layer covers every road, so crossings look like one road.
   const layers: [SkPaint, number][] = [
     [createSoftPaint(shade, 9, 0.7), ROAD_WIDTH + 22],
     [createSoftPaint(roadEdge, 2, 0.9), ROAD_WIDTH + 9],
-    [createTexturePaint(dirt), ROAD_WIDTH + 2],
+    [createTexturePaint(art.get('scenery/ground/dirt'), roadColor), ROAD_WIDTH + 2],
     [createSoftPaint(roadLight, 10, 0.4), ROAD_WIDTH * 0.42],
   ];
   const wobble = Skia.PathEffect.MakeDiscrete(ROAD_WOBBLE.length, ROAD_WOBBLE.size, 0);
@@ -126,16 +134,25 @@ export function createTerrainPicture(
     position.y > area.top - MARGIN &&
     position.y < area.bottom + MARGIN;
 
+  const entrancePaint = createTexturePaint(undefined, colors.battlefield.outline);
+
   return createPicture(
     (canvas) => {
-      drawGrass(canvas, art.ground, area);
-      drawRoads(canvas, art.ground, level);
+      drawGrass(canvas, art, area);
+      drawRoads(canvas, art, level);
       for (const { kind, position, width } of scatterDecorations(level).filter(isVisible)) {
-        const sprite = createSprite(art.scenery[kind], width, SCENERY_ANCHORS[kind]);
+        const image = art.get(`scenery/${kind}`);
+        if (!image) continue;
+        const sprite = createSprite(image, width, SCENERY_ANCHORS[kind]);
         drawSpriteAt(canvas, sprite, position.x, position.y);
       }
       for (const { kind, position } of layoutEntrances(level)) {
-        const sprite = createSprite(art.scenery[kind], ENTRANCE_WIDTH, SCENERY_ANCHORS[kind]);
+        const image = art.get(`scenery/${kind}`);
+        if (!image) {
+          canvas.drawCircle(position.x, position.y, ROAD_WIDTH / 2, entrancePaint);
+          continue;
+        }
+        const sprite = createSprite(image, ENTRANCE_WIDTH, SCENERY_ANCHORS[kind]);
         drawSpriteAt(canvas, sprite, position.x, position.y);
       }
       drawVignette(canvas, area);

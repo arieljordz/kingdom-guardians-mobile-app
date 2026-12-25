@@ -1,7 +1,8 @@
 import { findNearestWithin } from '@/engine/math/geometry';
 import { createViewport, mapToScreen, screenToMap } from '@/engine/math/viewport';
 import { getCatalog } from '@/content';
-import { findTappedPad, getWalkFrame, WALK_SHEET } from '@/presentation/game/battlefieldLayout';
+import { findTappedPad, getWalkFrame } from '@/presentation/game/battlefieldLayout';
+import { WALK_SHEET } from '@/presentation/game/battleManifest';
 
 describe('viewport', () => {
   it('centers the map when the screen is wider than the map', () => {

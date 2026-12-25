@@ -35,11 +35,12 @@ const linen = material('#C9B68E', { pattern: mottled(3, 0.4, 1) });
 
 /** How far each enemy steps and how much its body moves. */
 const GAITS = {
-  goblin: { length: 14, height: 9, bob: 4, twist: 9, roll: 4 },
-  skeleton: { length: 13, height: 8, bob: 3, twist: 10, roll: 3 },
-  orc: { length: 13, height: 8, bob: 3.4, twist: 7, roll: 4 },
-  troll: { length: 13, height: 9, bob: 3.6, twist: 6, roll: 5 },
-  'forest-guardian': { length: 11, height: 9, bob: 3, twist: 4, roll: 3.4 },
+  goblin: { length: 20, height: 15, bob: 6, twist: 13, roll: 7 },
+  skeleton: { length: 19, height: 14, bob: 5, twist: 14, roll: 6 },
+  orc: { length: 19, height: 13, bob: 5, twist: 10, roll: 7 },
+  troll: { length: 19, height: 14, bob: 5, twist: 9, roll: 8 },
+  'forest-guardian': { length: 17, height: 15, bob: 5, twist: 7, roll: 6 },
+  'sir-aldric': { length: 20, height: 14, bob: 5, twist: 11, roll: 5 },
 };
 
 /** Draws a part around `from`, moved to `to` and scaled, so proportions can change. */
@@ -1117,69 +1118,131 @@ function addCape(model) {
   }
 }
 
-function addAldricLegs(model) {
+function addAldricLegs(model, walk) {
+  const gait = GAITS['sir-aldric'];
   for (const side of [-1, 1]) {
-    const step = side * 7;
+    const step = getStep(walk, side, gait);
     const x = side * 12;
-    model.rod([side * 10, 42, 0], [x, 25, step * 0.4 + 3], 8.4, m.darkSteel, { end: 7.4 });
-    model.rod([x, 25, step * 0.4 + 3], [x, 9, step], 7.6, m.steel, { end: 6.2 });
-    model.box(x, 17, step * 0.7 + 7, 3, 16, 3.4, m.gold, { round: 1 });
+    const kneeY = 25 + step.lift * 0.6;
+    const kneeZ = step.z * 0.4 + 3 + step.lift * 0.5;
+    const hip = [side * 10, 42 + getBob(walk, gait.bob), 0];
+    model.rod(hip, [x, kneeY, kneeZ], 8.4, m.darkSteel, { end: 7.4 });
+    model.rod([x, kneeY, kneeZ], [x, 9 + step.lift, step.z], 7.6, m.steel, { end: 6.2 });
+    const shin = [17 + step.lift * 0.8, step.z * 0.7 + 7 + step.lift * 0.25];
+    model.box(x, ...shin, 3, 16, 3.4, m.gold, { round: 1 });
     // The knee plate.
-    model.ball(x, 26, step * 0.4 + 8, [7.4, 7, 5], m.steel);
-    model.ring(x, 21.6, step * 0.4 + 2, 7.4, 1.4, m.gold);
-    model.at({ x, y: 26, z: step * 0.4 + 12.6, rz: 45 }, () =>
+    model.ball(x, kneeY + 1, kneeZ + 5, [7.4, 7, 5], m.steel);
+    model.ring(x, kneeY - 3.4, kneeZ - 1, 7.4, 1.4, m.gold);
+    model.at({ x, y: kneeY + 1, z: kneeZ + 9.6, rz: 45 }, () =>
       model.box(0, 0, 0, 4.6, 4.6, 2, m.gold, { round: 0.6 }),
     );
-    for (const [z, length, height] of [
-      [3, 18, 11],
-      [9, 14, 9],
-      [14, 10, 7],
-    ]) {
-      model.box(x, height / 2, step + z, 15, height, length, m.steel, { round: 3.6 });
-    }
-    model.ring(x, 11, step, 6.8, 1.5, m.gold);
+    moveFoot(model, step, () => {
+      for (const [z, length, height] of [
+        [3, 18, 11],
+        [9, 14, 9],
+        [14, 10, 7],
+      ]) {
+        model.box(x, height / 2, step.z + z, 15, height, length, m.steel, { round: 3.6 });
+      }
+      model.ring(x, 11, step.z, 6.8, 1.5, m.gold);
+    });
   }
 }
 
-function buildSirAldric(model) {
+/** One sword blow. `arm` lifts the sword arm (negative is up) and `twist` turns the body. */
+const BLOW = [
+  { arm: -62, twist: 10 },
+  { arm: -92, twist: 18 },
+  { arm: -36, twist: 2 },
+  { arm: 22, twist: -18 },
+  { arm: 40, twist: -24 },
+  { arm: 30, twist: -17 },
+  { arm: 15, twist: -8 },
+  { arm: 5, twist: -2 },
+];
+
+function buildSirAldric(model, { walk = null, blow = null } = {}) {
+  const gait = GAITS['sir-aldric'];
+  const strike = blow === null ? null : BLOW[blow];
+  const turnBody = (draw) =>
+    strike ? model.at({ ry: strike.twist }, draw) : sway(model, walk, gait, draw);
+  const addSwordArm = () => {
+    model.rod([29, 74, 2], [36, 64, 10], 6.8, m.darkSteel);
+    model.rod([36, 64, 10], [36, 59, 20], 6.4, m.steel, { end: 5.8 });
+    model.ball(37, 64, 9, 6.8, m.steel);
+    model.at({ x: 36, y: 60, z: 17, rx: 64 }, () => model.ring(0, 0, 0, 6.6, 1.7, m.gold));
+    addFist(model, [36, 58, 23], 6.2, m.darkSteel);
+    model.at({ x: 36, y: 58, z: 25, rx: 26, rz: -12, s: 0.94 }, () => addSword(model));
+  };
   model.at({ ry: TURN, s: 1.16 }, () => {
     model.at({ s: 1.06 }, () => {
-      addCape(model);
-      addAldricLegs(model);
-      // Hip plates over a blue skirt.
-      model.cone(0, 30, 0, 22, 16, 18, m.darkBlue);
-      for (const side of [-1, 1]) {
-        for (const [turn, drop] of [
-          [34, 0],
-          [78, 1],
-        ]) {
-          model.at({ ry: side * turn, y: 42 }, () =>
-            model.at({ z: 18.6, rx: -14 }, () => {
-              model.box(0, -7 - drop, 0, 14, 16, 3.4, m.steel, { round: 1.6 });
-              model.box(0, -14 - drop, 0.4, 14.4, 2, 3.8, m.gold, { round: 0.7 });
-            }),
-          );
+      addAldricLegs(model, walk);
+      turnBody(() => {
+        addCape(model);
+        // Hip plates over a blue skirt.
+        model.cone(0, 30, 0, 22, 16, 18, m.darkBlue);
+        for (const side of [-1, 1]) {
+          for (const [turn, drop] of [
+            [34, 0],
+            [78, 1],
+          ]) {
+            model.at({ ry: side * turn, y: 42 }, () =>
+              model.at({ z: 18.6, rx: -14 }, () => {
+                model.box(0, -7 - drop, 0, 14, 16, 3.4, m.steel, { round: 1.6 });
+                model.box(0, -14 - drop, 0.4, 14.4, 2, 3.8, m.gold, { round: 0.7 });
+              }),
+            );
+          }
         }
-      }
-      model.box(0, 36, 19, 11, 22, 3, m.blue, { round: 1.2 });
-      model.box(0, 25.4, 19.4, 11.4, 2.2, 3.4, m.gold, { round: 0.8 });
-      addBelt(model, 48, 18, 17);
-      addAldricArmor(model);
-      model.rod([-29, 74, 0], [-34, 62, 6], 6.8, m.darkSteel);
-      model.rod([-34, 62, 6], [-33, 54, 15], 6.4, m.steel, { end: 5.6 });
-      model.ball(-34.4, 62, 4, 6.8, m.steel);
-      model.cone(-33, 52, 13, 8.2, 6.6, 5, m.gold);
-      addFist(model, [-33, 50, 17], 6.2, m.darkSteel);
-      model.rod([29, 74, 2], [36, 64, 10], 6.8, m.darkSteel);
-      model.rod([36, 64, 10], [36, 59, 20], 6.4, m.steel, { end: 5.8 });
-      model.ball(37, 64, 9, 6.8, m.steel);
-      model.at({ x: 36, y: 60, z: 17, rx: 64 }, () => model.ring(0, 0, 0, 6.6, 1.7, m.gold));
-      addFist(model, [36, 58, 23], 6.2, m.darkSteel);
-      model.at({ x: 36, y: 58, z: 25, rx: 26, rz: -12, s: 0.94 }, () => addSword(model));
-      model.cone(0, 88, 0, 10, 9, 12, m.skin);
+        model.box(0, 36, 19, 11, 22, 3, m.blue, { round: 1.2 });
+        model.box(0, 25.4, 19.4, 11.4, 2.2, 3.4, m.gold, { round: 0.8 });
+        addBelt(model, 48, 18, 17);
+        addAldricArmor(model);
+        swingArm(model, walk, -1, [-29, 74, 0], 22, () => {
+          model.rod([-29, 74, 0], [-34, 62, 6], 6.8, m.darkSteel);
+          model.rod([-34, 62, 6], [-33, 54, 15], 6.4, m.steel, { end: 5.6 });
+          model.ball(-34.4, 62, 4, 6.8, m.steel);
+          model.cone(-33, 52, 13, 8.2, 6.6, 5, m.gold);
+          addFist(model, [-33, 50, 17], 6.2, m.darkSteel);
+        });
+        if (strike) turnAround(model, [29, 74, 2], { rx: strike.arm }, addSwordArm);
+        else swingArm(model, walk, 1, [29, 74, 2], 12, addSwordArm);
+        model.cone(0, 88, 0, 10, 9, 12, m.skin);
+      });
     });
-    model.at({ y: 118, z: 1, s: 0.88 }, () => addAldricHead(model));
+    sway(model, walk, { bob: gait.bob, roll: 2 }, () =>
+      model.at({ y: 118, z: 1, s: 0.88 }, () => addAldricHead(model)),
+    );
   });
+}
+
+/** How far the goblin has tipped over backwards in each frame, in degrees. */
+const FALL = [8, 22, 40, 60, 78, 88, 84, 87];
+
+/**
+ * How each enemy falls on its back. `slide` moves the feet forwards, which also keeps the head
+ * inside the picture, and `lift` keeps a thick body above the ground.
+ */
+const DEFEATS = {
+  goblin: { slide: 0.62, lift: 0.14 },
+  skeleton: { slide: 0.62, lift: 0.12 },
+  orc: { slide: 0.56, lift: 0.18 },
+  troll: { slide: 0.56, lift: 0.22 },
+  // It drops out of the air with its wings thrown up.
+  'flying-monster': { slide: 0.6, lift: 0.1, drift: 0.3, walk: 0.25, spin: 0.1 },
+  'forest-guardian': { slide: 0.56, lift: 0.3, drift: 0.14 },
+};
+
+function buildDefeat(model, id, share) {
+  const { slide, lift, drift = 0, walk = null, spin = 0 } = DEFEATS[id];
+  const angle = FALL[Math.round(share * FALL.length)];
+  const place = { x: angle * drift, y: angle * lift, z: angle * slide };
+  // It falls along the way it faces, so the turn is undone inside.
+  model.at({ ry: TURN }, () =>
+    model.at({ ...place, rx: -angle, rz: angle * spin }, () =>
+      model.at({ ry: -TURN }, () => ENEMIES[id](model, walk)),
+    ),
+  );
 }
 
 const ENEMIES = {
@@ -1191,7 +1254,7 @@ const ENEMIES = {
   'forest-guardian': buildForestGuardian,
 };
 
-/** Matches WALK_SHEET in src/presentation/game/battlefieldLayout.ts. */
+/** Matches WALK_SHEET in src/presentation/game/battleManifest.ts. */
 const WALK_SHEET = { columns: 4, frames: 12 };
 
 module.exports = [
@@ -1200,9 +1263,27 @@ module.exports = [
     return [
       { ...unit, file: `enemies/${id}.png`, build: (model) => build(model, null) },
       { ...unit, file: `enemies/${id}-walk.png`, sheet: WALK_SHEET, build },
+      {
+        ...unit,
+        file: `enemies/${id}-defeat.webp`,
+        sheet: { columns: 4, frames: FALL.length },
+        build: (model, share) => buildDefeat(model, id, share),
+      },
     ];
   }),
-  { file: 'heroes/sir-aldric/unit.png', ...UNIT, build: buildSirAldric },
+  { file: 'heroes/sir-aldric/unit.png', ...UNIT, build: (model) => buildSirAldric(model) },
+  {
+    ...UNIT,
+    file: 'heroes/sir-aldric/unit-walk.webp',
+    sheet: WALK_SHEET,
+    build: (model, walk) => buildSirAldric(model, { walk }),
+  },
+  {
+    ...UNIT,
+    file: 'heroes/sir-aldric/unit-attack.webp',
+    sheet: { columns: 4, frames: BLOW.length },
+    build: (model, share) => buildSirAldric(model, { blow: Math.round(share * BLOW.length) }),
+  },
   {
     file: 'heroes/sir-aldric/portrait.png',
     width: 200,

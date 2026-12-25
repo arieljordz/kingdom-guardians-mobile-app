@@ -4,14 +4,16 @@ import {
   Skia,
   type SkCanvas,
   type SkImage,
+  type SkPaint,
   type SkRect,
 } from '@shopify/react-native-skia';
 
-import { UNIT_ANCHOR_Y, WALK_SHEET, type Entrance } from './battlefieldLayout';
+import { UNIT_ANCHOR_Y, type Entrance } from './battlefieldLayout';
+import type { SheetGrid } from './battleManifest';
 import type { DecorationKind } from './terrain';
 
 /** Where a picture sits around its position, as shares of its size. */
-interface Anchor {
+export interface Anchor {
   readonly x: number;
   readonly y: number;
 }
@@ -21,6 +23,7 @@ export const ANCHORS = {
   unit: { x: 0.5, y: UNIT_ANCHOR_Y },
   tower: { x: 0.5, y: 0.8 },
   pad: { x: 0.5, y: 0.56 },
+  center: { x: 0.5, y: 0.5 },
 } as const satisfies Record<string, Anchor>;
 
 /** Matches the `ground` of each model in scripts/art/models/scenery.js. */
@@ -59,9 +62,13 @@ export function createSprite(image: SkImage, width: number, anchor: Anchor): Spr
   };
 }
 
-/** One sprite per walking frame. */
-export function createWalkSprites(sheet: SkImage, width: number, anchor: Anchor): Sprite[] {
-  const { columns, frames } = WALK_SHEET;
+/** One sprite per frame of an animation. */
+export function createSheetSprites(
+  sheet: SkImage,
+  { columns, frames }: SheetGrid,
+  width: number,
+  anchor: Anchor,
+): Sprite[] {
   const frameWidth = sheet.width() / columns;
   const frameHeight = sheet.height() / Math.ceil(frames / columns);
   const height = (width * frameHeight) / frameWidth;
@@ -80,9 +87,13 @@ export function createWalkSprites(sheet: SkImage, width: number, anchor: Anchor)
 }
 
 /** Draws at the canvas origin. */
-export function drawSprite(canvas: SkCanvas, { image, source, target }: Sprite): void {
+export function drawSprite(
+  canvas: SkCanvas,
+  { image, source, target }: Sprite,
+  paint: SkPaint | null = null,
+): void {
   // Small phones shrink the pictures a lot. Mipmaps keep their fine detail from shimmering.
-  canvas.drawImageRectOptions(image, source, target, FilterMode.Linear, MipmapMode.Linear);
+  canvas.drawImageRectOptions(image, source, target, FilterMode.Linear, MipmapMode.Linear, paint);
 }
 
 export function drawSpriteAt(canvas: SkCanvas, sprite: Sprite, x: number, y: number): void {

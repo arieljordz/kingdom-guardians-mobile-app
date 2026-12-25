@@ -48,8 +48,8 @@ async function createKit() {
   const encode = (surface, file) => {
     const target = path.join(ROOT, 'assets', file);
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    const isPhoto = file.endsWith('.jpg');
-    const format = isPhoto ? kit.ImageFormat.JPEG : kit.ImageFormat.PNG;
+    const { JPEG, PNG, WEBP } = kit.ImageFormat;
+    const format = { '.jpg': JPEG, '.png': PNG, '.webp': WEBP }[path.extname(file)];
     const bytes = surface.makeImageSnapshot().encodeToBytes(format, 88);
     if (!bytes) throw new Error(`Could not encode ${file}`);
     fs.writeFileSync(target, Buffer.from(bytes));
@@ -108,15 +108,50 @@ async function createKit() {
     return surface;
   };
 
-  /** Draws an animation as a grid of frames. Each frame is built with its share of the cycle. */
-  const drawSheet = ({ sheet: { columns, frames }, build, ...model }) => {
+  const readPixels = (image) =>
+    image.readPixels(0, 0, {
+      width: image.width(),
+      height: image.height(),
+      alphaType: kit.AlphaType.Unpremul,
+      colorType: kit.ColorType.RGBA_8888,
+      colorSpace: kit.ColorSpace.SRGB,
+    });
+
+  /** Keeps only the pixels that differ from the still picture, and the ones next to them. */
+  const keepChanges = (image, still) => {
+    const [width, height] = [image.width(), image.height()];
+    const [pixels, before] = [readPixels(image), readPixels(still)];
+    const kept = new Uint8Array(pixels.length);
+    for (let index = 0; index < width * height; index++) {
+      const at = index * 4;
+      const isChanged = [0, 1, 2, 3].some(
+        (channel) => Math.abs(pixels[at + channel] - before[at + channel]) > 6,
+      );
+      if (!isChanged) continue;
+      const [x, y] = [index % width, Math.floor(index / width)];
+      for (let row = Math.max(y - 1, 0); row <= Math.min(y + 1, height - 1); row++) {
+        const [from, to] = [Math.max(x - 1, 0), Math.min(x + 2, width)];
+        const [start, end] = [(row * width + from) * 4, (row * width + to) * 4];
+        kept.set(pixels.subarray(start, end), start);
+      }
+    }
+    return toImage({ width, height }, kept);
+  };
+
+  /**
+   * Draws an animation as a grid of frames. Each frame is built with its share of the cycle.
+   * With a `still` model, frames only hold what changes, to lay over the picture of that model.
+   */
+  const drawSheet = ({ sheet: { columns, frames }, build, still, ...model }) => {
     let surface = null;
+    const before = still && drawModel({ ...model, build: still }).makeImageSnapshot();
     for (let index = 0; index < frames; index++) {
       const frame = drawModel({ ...model, build: (target) => build(target, index / frames) });
       const [width, height] = [frame.width(), frame.height()];
       surface ??= kit.MakeSurface(width * columns, height * Math.ceil(frames / columns));
       const [x, y] = [(index % columns) * width, Math.floor(index / columns) * height];
-      surface.getCanvas().drawImage(frame.makeImageSnapshot(), x, y, null);
+      const picture = frame.makeImageSnapshot();
+      surface.getCanvas().drawImage(before ? keepChanges(picture, before) : picture, x, y, null);
       frame.delete();
     }
     return surface;

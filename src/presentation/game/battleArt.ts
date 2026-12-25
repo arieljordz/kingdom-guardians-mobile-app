@@ -1,78 +1,54 @@
 import { loadData, Skia, type SkImage } from '@shopify/react-native-skia';
 import { useCallback, useEffect, useState } from 'react';
 
-import {
-  enemyArt,
-  enemyWalkArt,
-  ground,
-  heroArt,
-  scenery,
-  towerArt,
-  type GroundId,
-  type SceneryId,
-} from '@/presentation/theme';
+import { battleManifest, type BattleAsset } from './battleManifest';
 
-/** Every picture the battlefield draws, decoded and ready for Skia. */
-export interface BattleArt {
-  readonly enemies: ReadonlyMap<string, SkImage>;
-  /** Grids of walking frames. */
-  readonly enemyWalks: ReadonlyMap<string, SkImage>;
-  readonly heroes: ReadonlyMap<string, SkImage>;
-  readonly towers: ReadonlyMap<string, readonly SkImage[]>;
-  readonly scenery: Readonly<Record<SceneryId, SkImage>>;
-  readonly ground: Readonly<Record<GroundId, SkImage>>;
-}
+/**
+ * The battlefield's pictures by manifest key, ready for Skia. A picture that could not be read is
+ * missing, so everything that draws one needs a simpler way to show the same thing.
+ */
+export type BattleArt = ReadonlyMap<string, SkImage>;
 
-async function loadImage(source: number): Promise<SkImage> {
+async function loadImage({ source }: BattleAsset): Promise<SkImage> {
   const image = await loadData(source, Skia.Image.MakeImageFromEncoded.bind(Skia.Image));
-  if (!image) throw new Error(`Could not read picture ${source}`);
+  if (!image) throw new Error('The file is not a picture');
   return image;
 }
 
-async function loadAll<T>(
-  sources: Record<string, T>,
-  load: (source: T) => Promise<SkImage>,
-): Promise<[string, SkImage][]> {
-  return Promise.all(
-    Object.entries(sources).map(async ([id, source]) => [id, await load(source)] as const),
-  ).then((entries) => entries.map(([id, image]) => [id, image]));
+/** Loads what is not in `known` yet. One broken picture does not stop the others. */
+export async function loadBattleArt(
+  known: BattleArt,
+  manifest: ReadonlyMap<string, BattleAsset> = battleManifest,
+  load: (asset: BattleAsset) => Promise<SkImage> = loadImage,
+): Promise<BattleArt> {
+  const art = new Map(known);
+  await Promise.all(
+    Array.from(manifest, async ([key, asset]) => {
+      if (art.has(key)) return;
+      try {
+        art.set(key, await load(asset));
+      } catch (error) {
+        console.warn(`Could not load the picture ${key}`, error);
+      }
+    }),
+  );
+  if (art.size === 0) throw new Error('None of the battle pictures could be loaded');
+  return art;
 }
 
-async function loadBattleArt(): Promise<BattleArt> {
-  const [enemies, enemyWalks, heroes, sceneryImages, groundImages, towers] = await Promise.all([
-    loadAll(enemyArt, loadImage),
-    loadAll(enemyWalkArt, loadImage),
-    loadAll(heroArt, ({ unit }) => loadImage(unit)),
-    loadAll(scenery, loadImage),
-    loadAll(ground, loadImage),
-    Promise.all(
-      Object.entries(towerArt).map(
-        async ([id, levels]) => [id, await Promise.all(levels.map(loadImage))] as const,
-      ),
-    ),
-  ]);
-  return {
-    enemies: new Map(enemies),
-    enemyWalks: new Map(enemyWalks),
-    heroes: new Map(heroes),
-    towers: new Map(towers),
-    scenery: Object.fromEntries(sceneryImages) as Record<SceneryId, SkImage>,
-    ground: Object.fromEntries(groundImages) as Record<GroundId, SkImage>,
-  };
-}
+let cachedArt: BattleArt = new Map();
+const isComplete = () => cachedArt.size === battleManifest.size;
 
-let cachedArt: BattleArt | null = null;
-
-/** Loads the art once and keeps it for later battles. */
+/** Loads the art once and keeps it for later battles, which also try missing pictures again. */
 export function useBattleArt() {
-  const [art, setArt] = useState(cachedArt);
+  const [art, setArt] = useState(() => (isComplete() ? cachedArt : null));
   const [hasFailed, setHasFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (cachedArt) return;
+    if (isComplete()) return;
     let isCurrent = true;
-    loadBattleArt().then(
+    loadBattleArt(cachedArt).then(
       (loaded) => {
         cachedArt = loaded;
         if (isCurrent) setArt(loaded);

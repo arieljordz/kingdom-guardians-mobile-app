@@ -25,14 +25,20 @@ const TOWER = {
 const { roundBricks, shingles } = patterns;
 
 const roof = material('#2B5FC4', { pattern: shingles(40), shine: 0.25 });
-const orbSurface = material('#1F49F2', {
-  pattern: patterns.swirl(13),
-  glow: 0.85,
-  shine: 0.5,
-  gloss: 40,
-  tip: '#7A3CF5',
-  tipAt: [0, 24],
-});
+/** The orb and the crystals flash when they fire. `flash` runs from 0 to 1. */
+const createOrbSurface = (flash) =>
+  material('#1F49F2', {
+    pattern: patterns.swirl(13),
+    glow: 0.85 + flash * 0.75,
+    shine: 0.5,
+    gloss: 40,
+    tip: '#7A3CF5',
+    tipAt: [0, 24],
+  });
+const magicSpark = material('#A98BFF', { glow: 1.5 });
+const frostSpark = material('#C8F3FF', { glow: 1.3 });
+const muzzleFire = material('#FFC04A', { glow: 1.6 });
+const smoke = material('#B5ADA4', { pattern: patterns.mottled(12, 0.2, 0.4), shine: 0 });
 const ridge = material('#1D418C', { shine: 0.3 });
 
 /** The same round foundation as an empty build pad, laid from separate stones. */
@@ -76,8 +82,29 @@ function addDoor(model, z, y = 20) {
   model.box(0, 13, z + 19, 36, 8, 12, m.blocks[0], { round: 2 });
 }
 
-function addArcher(model, y) {
-  model.at({ y, x: 2, ry: 48 }, () => {
+/** The archer in the still pictures: bow drawn, looking right and towards the player. */
+const ARCHER_REST = { turn: 48, draw: 1, hasArrow: true };
+
+/**
+ * One shot, from the drawn bow to drawing it again. `draw` is how far the string is pulled and
+ * `hand` where the right hand is when it is not on the string.
+ */
+const ARCHER_SHOT = [
+  { draw: 1, hasArrow: true },
+  { draw: 0, hasArrow: false, hand: [10, 29, 6] },
+  { draw: 0, hasArrow: false, hand: [8, 38, -5] },
+  { draw: 0, hasArrow: false, hand: [-4, 45, -9] },
+  { draw: 0.1, hasArrow: true },
+  { draw: 0.6, hasArrow: true },
+];
+/** Directions run clockwise on the map from the right, 45 degrees apart. */
+const DIRECTIONS = 8;
+
+function addArcher(model, y, { turn, draw, hasArrow, hand } = ARCHER_REST) {
+  // Where the string is held. It runs straight between the ends of the bow when released.
+  const nock = [-2 + 5 * draw, 26 + draw, 14 - 5 * draw];
+  const grip = hand ?? [nock[0] + 2, nock[1], nock[2] + 3];
+  model.at({ y, x: 2, ry: turn }, () => {
     model.cone(0, 0, 0, 11, 8, 24, m.leather);
     model.ring(0, 9, 0, 10, 1.8, m.darkWood);
     model.at({ y: 17, rz: 40 }, () => model.ring(0, 0, 0, 10, 1.5, m.darkWood));
@@ -115,20 +142,24 @@ function addArcher(model, y) {
     });
     model.rod([-12, 23, 2], [-2, 25, 22], 4, m.leather, { end: 3.4 });
     model.ball(-2, 25, 23, 3.8, m.skin);
-    model.rod([12, 23, 2], [6, 27, 12], 4, m.leather, { end: 3.4 });
-    model.ball(5, 27, 12, 3.6, m.skin);
+    model.rod([12, 23, 2], [grip[0] + 1, grip[1], grip[2]], 4, m.leather, { end: 3.4 });
+    model.ball(...grip, 3.6, m.skin);
     // The bow bends towards the enemy and its string is pulled back.
     for (const side of [-1, 1]) {
       model.rod([-2, 26, 25], [-2, 26 + side * 13, 22], 2, m.wood, { end: 1.7 });
       model.rod([-2, 26 + side * 13, 22], [-2, 26 + side * 21, 14], 1.7, m.wood, { end: 1 });
-      model.rod([-2, 26 + side * 21, 14], [3, 27, 9], 0.45, m.bone);
+      model.rod([-2, 26 + side * 21, 14], nock, 0.45, m.bone);
     }
-    model.rod([3, 27, 8], [-3, 26, 40], 1, m.bone);
-    model.at({ x: -3, y: 26, z: 40, rx: 90 }, () => model.cone(0, 0, 0, 2.6, 0, 7, m.steel));
+    if (!hasArrow) return;
+    const tip = [-3, 26, nock[2] + 31];
+    model.rod([nock[0], nock[1], nock[2] - 1], tip, 1, m.bone);
+    model.at({ x: tip[0], y: tip[1], z: tip[2], rx: 90 }, () =>
+      model.cone(0, 0, 0, 2.6, 0, 7, m.steel),
+    );
   });
 }
 
-function buildArcher(model, level) {
+function buildArcher(model, level, pose) {
   addBase(model, level);
   const wall = 62 + level * 14;
   const top = 20 + wall;
@@ -172,7 +203,7 @@ function buildArcher(model, level) {
     },
     0.5,
   );
-  addArcher(model, top + 12);
+  addArcher(model, top + 12, pose);
   if (level < 3) return;
   for (const [x, z] of [
     [-38, 28],
@@ -199,7 +230,35 @@ function buildArcher(model, level) {
   model.ball(0, top + 108, 0, 4.6, m.gold);
 }
 
-function buildMage(model, level) {
+/** Sparks fly outwards from a point. They only add to the still picture. */
+function addSparks(model, { y, radius, share, surface, count = 9 }) {
+  if (share <= 0) return;
+  // Turned towards the camera, so they spread evenly on the picture.
+  model.at({ y, rx: -TOWER.pitch }, () => {
+    for (let spark = 0; spark < count; spark++) {
+      const angle = (spark / count) * Math.PI * 2 + 0.35;
+      const reach = radius * (1 + share * (spark % 2 ? 0.75 : 0.5));
+      const [x, rise] = [Math.cos(angle) * reach, Math.sin(angle) * reach + share * 8];
+      const size = 3.6 * (1 - share) + 0.5;
+      model.ball(x, rise, 16, size, surface);
+      model.rod([x * 0.86, rise * 0.86, 16], [x, rise, 16], size * 0.3, surface, {
+        end: size * 0.7,
+      });
+    }
+  });
+}
+
+/** One shot of the magic towers: how bright they are and how far the sparks flew. */
+const MAGIC_SHOT = [
+  { flash: 0, share: 0 },
+  { flash: 1, share: 0.1 },
+  { flash: 0.8, share: 0.35 },
+  { flash: 0.55, share: 0.6 },
+  { flash: 0.3, share: 0.8 },
+  { flash: 0.12, share: 0.95 },
+];
+
+function buildMage(model, level, { flash, share } = MAGIC_SHOT[0]) {
   addBase(model, level);
   const wall = 66 + level * 15;
   const top = 20 + wall;
@@ -259,7 +318,8 @@ function buildMage(model, level) {
     0.5,
   );
   const orb = 18 + level * 2.5;
-  model.ball(0, top + 32, 0, orb, orbSurface);
+  model.ball(0, top + 32, 0, orb * (1 + flash * 0.14), createOrbSurface(flash));
+  addSparks(model, { y: top + 32, radius: orb + 6, share, surface: magicSpark });
   // Sparks that circle the orb.
   around(
     model,
@@ -336,7 +396,41 @@ function addBarrel(model, level) {
   model.ball(0, -35, -34, 2.6, m.ember);
 }
 
-function buildCannon(model, level) {
+/** The cannon in the still pictures: looking right and towards the player. */
+const CANNON_REST = { turn: 52, recoil: 0, flash: 0, puff: 0 };
+/** One shot of the cannon. `recoil` is how far it rolls back. */
+const CANNON_SHOT = [
+  { recoil: 0, flash: 0, puff: 0 },
+  { recoil: 9, flash: 1, puff: 0 },
+  { recoil: 6, flash: 0, puff: 0.5 },
+  { recoil: 2, flash: 0, puff: 1 },
+];
+
+/** Fire and then smoke in front of the mouth, along the barrel. */
+function addMuzzle(model, { flash, puff }) {
+  if (flash > 0) {
+    model.ball(0, 60, 0, [15, 17, 15], muzzleFire);
+    for (let ray = 0; ray < 7; ray++) {
+      const angle = (ray / 7) * Math.PI * 2;
+      const [x, z] = [Math.cos(angle) * 17, Math.sin(angle) * 17];
+      model.rod([0, 58, 0], [x, 78 + (ray % 2) * 6, z], 6, m.fire, { end: 0.8 });
+    }
+  }
+  if (puff > 0) {
+    const size = 14 - puff * 8;
+    model.melt(5, () => {
+      model.ball(0, 66 + puff * 8, -puff * 8, size, smoke);
+      for (let cloud = 0; cloud < 5; cloud++) {
+        const angle = (cloud / 5) * Math.PI * 2;
+        const [x, z] = [Math.cos(angle) * 12, Math.sin(angle) * 12 - puff * 8];
+        model.ball(x, 62 + puff * 9, z, size * 0.8, smoke, { rough: 1.4, roughSize: 10 });
+      }
+    });
+  }
+}
+
+/** Without a pose, only the platform is built, to lay the turning cannon over. */
+function buildCannon(model, level, pose = CANNON_REST) {
   addBase(model, level);
   const size = 0.92 + level * 0.08;
   const trim = level === 3 ? m.gold : m.darkSteel;
@@ -373,7 +467,12 @@ function buildCannon(model, level) {
     model.ring(0, 4, 0, 10.4, 1.4, m.darkSteel);
     model.ring(0, 15, 0, 10.4, 1.4, m.darkSteel);
   });
-  model.at({ y: 34, ry: 52, s: size }, () => {
+  if (level === 3) addBanner(model, 27, 71, 0.62, m.red);
+  if (!pose) return;
+  const { turn, recoil } = pose;
+  const angle = (turn * Math.PI) / 180;
+  const back = { x: -Math.sin(angle) * recoil, z: -Math.cos(angle) * recoil };
+  model.at({ y: 34, ...back, ry: turn, s: size }, () => {
     for (const side of [-1, 1]) {
       // Stepped sides carry the barrel.
       model.box(side * 23, 13, -4, 8, 24, 52, m.plank, { round: 2 });
@@ -389,30 +488,34 @@ function buildCannon(model, level) {
     model.at({ y: 40, rx: 64 }, () => {
       model.rod([-27, -2, 2], [27, -2, 2], 4.6, trim);
       addBarrel(model, level);
+      addMuzzle(model, pose);
     });
   });
-  if (level === 3) addBanner(model, 27, 71, 0.62, m.red);
 }
 
 const facets = patterns.mottled(13, 0.7, 0);
-const crystal = material('#1B7FD6', {
-  pattern: facets,
-  shine: 1,
-  gloss: 60,
-  glow: 0.34,
-  tip: '#3FA6F0',
-  tipAt: [0, 44],
+const createIce = (flash) => ({
+  body: material('#1B7FD6', {
+    pattern: facets,
+    shine: 1,
+    gloss: 60,
+    glow: 0.34 + flash * 0.7,
+    tip: '#3FA6F0',
+    tipAt: [0, 44],
+  }),
+  tip: material('#3FA6F0', {
+    pattern: facets,
+    shine: 1,
+    gloss: 60,
+    glow: 0.4 + flash * 0.8,
+    tip: '#CFF3FF',
+    tipAt: [2, 26],
+  }),
 });
-const crystalTip = material('#3FA6F0', {
-  pattern: facets,
-  shine: 1,
-  gloss: 60,
-  glow: 0.4,
-  tip: '#CFF3FF',
-  tipAt: [2, 26],
-});
+const ice = createIce(0);
 
-function addCrystal(model, x, y, z, radius, height, lean = 0, turn = 0) {
+function addCrystal(model, x, y, z, radius, height, lean = 0, turn = 0, surfaces = ice) {
+  const { body: crystal, tip: crystalTip } = surfaces;
   model.at({ x, y, z, rz: lean, ry: turn }, () => {
     const waist = height * 0.58;
     model.cone(0, 0, 0, radius * 0.68, radius, waist, crystal, { sides: 6, round: 0.4 });
@@ -427,7 +530,8 @@ function addCrystal(model, x, y, z, radius, height, lean = 0, turn = 0) {
   });
 }
 
-function buildFrost(model, level) {
+function buildFrost(model, level, { flash, share } = MAGIC_SHOT[0]) {
+  const lit = createIce(flash);
   addBase(model, level);
   const wall = 38 + level * 14;
   const top = 20 + wall;
@@ -454,15 +558,16 @@ function buildFrost(model, level) {
   around(model, 14, () => {
     const length = 9 + random() * 13;
     model.at({ y: top + 3, z: 43, rx: 180 }, () =>
-      model.cone(0, 0, 0, 2.9, 0, length, crystal, { round: 0.3 }),
+      model.cone(0, 0, 0, 2.9, 0, length, ice.body, { round: 0.3 }),
     );
   });
-  addCrystal(model, 0, top + 4, 0, 17, 74 + level * 7, 3, 12);
+  addCrystal(model, 0, top + 4, 0, 17, 74 + level * 7, 3, 12, lit);
+  addSparks(model, { y: top + 52, radius: 30, share, surface: frostSpark, count: 11 });
   const shards = 4 + level;
   for (let shard = 0; shard < shards; shard++) {
     const angle = (shard / shards) * Math.PI * 2 + 0.4;
     const [x, z] = [Math.sin(angle) * 23, Math.cos(angle) * 23];
-    addCrystal(model, x, top + 4, z, 9.5, 38 + (shard % 3) * 9, -x * 0.7, shard * 25);
+    addCrystal(model, x, top + 4, z, 9.5, 38 + (shard % 3) * 9, -x * 0.7, shard * 25, lit);
   }
   for (const [x, z] of [
     [-41, 40],
@@ -486,10 +591,69 @@ function buildFrost(model, level) {
 
 const TOWERS = { archer: buildArcher, mage: buildMage, cannon: buildCannon, frost: buildFrost };
 
-module.exports = Object.entries(TOWERS).flatMap(([id, build]) =>
+const pictures = Object.entries(TOWERS).flatMap(([id, build]) =>
   [1, 2, 3].map((level) => ({
     file: `towers/${id}/level-${level}.png`,
     ...TOWER,
     build: (model) => build(model, level),
   })),
 );
+
+/** How each tower attacks. `still` is the pose in the picture its sheet lies over. */
+const ATTACKS = {
+  archer: { shot: ARCHER_SHOT, directions: DIRECTIONS },
+  mage: { shot: MAGIC_SHOT, directions: 1 },
+  // The barrel reaches past the platform, so the picture below cannot show one.
+  cannon: { shot: CANNON_SHOT, directions: DIRECTIONS, still: null },
+  frost: { shot: MAGIC_SHOT, directions: 1 },
+};
+
+/**
+ * Only the part of a tower that changes while it attacks, to lay over the still picture.
+ * One row per direction and one column per step of the shot. `area` is in pixels of the still
+ * picture and matches TOWER_ATTACKS in src/presentation/game/battleManifest.ts.
+ */
+function createAttackSheet(id, level, area) {
+  const { shot, directions, still } = ATTACKS[id];
+  const build = TOWERS[id];
+  const scale = TOWER.pixelWidth / TOWER.width;
+  const columns = shot.length;
+  const frames = columns * directions;
+  return {
+    ...TOWER,
+    file: `towers/${id}/level-${level}-attack.webp`,
+    width: area.width / scale,
+    height: area.height / scale,
+    pixelWidth: area.width,
+    ground: [TOWER.ground[0] - area.x / scale, TOWER.ground[1] - area.y / scale],
+    hasShadow: false,
+    sheet: { columns, frames },
+    still: (model) => build(model, level, still),
+    build: (model, share) => {
+      const index = Math.round(share * frames);
+      const turn = 90 - Math.floor(index / columns) * (360 / directions);
+      build(model, level, { ...shot[index % columns], turn });
+    },
+  };
+}
+
+module.exports = [
+  ...pictures,
+  // The roof hides the archer of the highest level.
+  createAttackSheet('archer', 1, { x: 56, y: 72, width: 128, height: 96 }),
+  createAttackSheet('archer', 2, { x: 56, y: 60, width: 128, height: 96 }),
+  createAttackSheet('mage', 1, { x: 56, y: 72, width: 128, height: 112 }),
+  createAttackSheet('mage', 2, { x: 56, y: 58, width: 128, height: 112 }),
+  createAttackSheet('mage', 3, { x: 56, y: 44, width: 128, height: 112 }),
+  createAttackSheet('frost', 1, { x: 56, y: 70, width: 128, height: 128 }),
+  createAttackSheet('frost', 2, { x: 56, y: 54, width: 128, height: 128 }),
+  createAttackSheet('frost', 3, { x: 56, y: 38, width: 128, height: 128 }),
+  ...[1, 2, 3].flatMap((level) => [
+    {
+      ...TOWER,
+      file: `towers/cannon/level-${level}-base.png`,
+      build: (model) => buildCannon(model, level, null),
+    },
+    createAttackSheet('cannon', level, { x: 20, y: 68, width: 200, height: 176 }),
+  ]),
+];

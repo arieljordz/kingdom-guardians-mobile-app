@@ -1,6 +1,6 @@
 /**
  * Draws the game's art, so the project owns all of it.
- * Run with: npm run generate:art [part of a file name]
+ * Run with: npm run generate:art [parts of file names]
  */
 const { fork } = require('node:child_process');
 const os = require('node:os');
@@ -10,7 +10,7 @@ const saveBackgrounds = require('./art/backgrounds');
 const saveIcons = require('./art/icons');
 const saveTextures = require('./art/textures');
 
-const MODELS = ['towers', 'units', 'scenery', 'icons'].flatMap((name) =>
+const MODELS = ['towers', 'units', 'scenery', 'icons', 'effects'].flatMap((name) =>
   require(`./art/models/${name}`),
 );
 const MAX_ATTEMPTS = 3;
@@ -18,7 +18,7 @@ const MAX_ATTEMPTS = 3;
 /** 3D models take seconds each, so every spare processor core renders one at a time. */
 function renderModels(files) {
   // Walking frames take longest, so they start first.
-  const isSheet = (file) => file.endsWith('-walk.png');
+  const isSheet = (file) => MODELS.some((model) => model.file === file && model.sheet);
   const sorted = [...files].sort((a, b) => Number(isSheet(b)) - Number(isSheet(a)));
   const queue = sorted.map((file) => ({ file, attempts: 0 }));
   const runWorker = () =>
@@ -58,9 +58,10 @@ async function work() {
 }
 
 async function main() {
-  const filter = process.argv[2] ?? '';
-  await renderModels(MODELS.map(({ file }) => file).filter((file) => file.includes(filter)));
-  if (filter) return;
+  const filters = process.argv.slice(2);
+  const isWanted = (file) => filters.length === 0 || filters.some((part) => file.includes(part));
+  await renderModels(MODELS.map(({ file }) => file).filter(isWanted));
+  if (filters.length > 0) return;
   const kit = await createKit();
   saveIcons(kit);
   saveTextures(kit);

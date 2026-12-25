@@ -11,6 +11,7 @@ import type { GameCommand } from '@/engine/commands';
 import { useBattlefieldStore } from '@/store/battlefieldStore';
 import { useSettingsStore } from '@/store/settingsStore';
 
+import { BattleActions } from './battleActions';
 import type { BattleArt } from './battleArt';
 import { createBattlePainter } from './battlePicture';
 import { EffectLayer } from './effects';
@@ -34,7 +35,8 @@ export function useGameSession(
   onFinished: (result: LevelResult, leaks: readonly EnemyLeak[]) => void,
 ): GameSessionView {
   const [session] = useState(() => new GameSession(level));
-  const [paintBattle] = useState(() => createBattlePainter(art));
+  const [actions] = useState(() => new BattleActions());
+  const [paintBattle] = useState(() => createBattlePainter(art, actions));
   const [firstPicture] = useState(() =>
     paintBattle(session.getSnapshot(), [], { hasReducedEffects: false, isHeroSelected: false }),
   );
@@ -56,6 +58,7 @@ export function useGameSession(
       const { hasReducedEffects } = useSettingsStore.getState().settings;
       const { selection, showNotice } = useBattlefieldStore.getState();
       playEventFeedback(events);
+      actions.update(events, snapshot);
       if (!snapshot.isPaused) {
         effects.advance(delta);
         effects.add(
@@ -79,7 +82,7 @@ export function useGameSession(
       request = requestAnimationFrame(onFrame);
     });
     return () => cancelAnimationFrame(request);
-  }, [session, level, paintBattle, battlePicture, onFinished]);
+  }, [session, level, actions, paintBattle, battlePicture, onFinished]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (status) => {
