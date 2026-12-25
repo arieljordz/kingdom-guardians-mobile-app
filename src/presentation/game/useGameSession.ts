@@ -5,6 +5,7 @@ import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { GameSession } from '@/application/GameSession';
 import type { LevelDefinition } from '@/content/schemas/level';
+import type { LevelResult } from '@/domain/progression';
 import type { GameCommand } from '@/engine/commands';
 
 import { createBattlePainter } from './battlePicture';
@@ -20,7 +21,11 @@ interface GameSessionView {
 }
 
 /** Runs one attempt at a level for as long as the component is mounted. */
-export function useGameSession(level: LevelDefinition): GameSessionView {
+export function useGameSession(
+  level: LevelDefinition,
+  /** Called once when the level ends. Must be stable between renders. */
+  onFinished: (result: LevelResult) => void,
+): GameSessionView {
   const [session] = useState(() => new GameSession(level));
   const [paintBattle] = useState(createBattlePainter);
   const [firstPicture] = useState(() => paintBattle(session.getSnapshot()));
@@ -39,12 +44,14 @@ export function useGameSession(level: LevelDefinition): GameSessionView {
       previousTime = time;
       const snapshot = session.advance(delta);
       battlePicture.set(paintBattle(snapshot));
+      const result = session.takeResult();
+      if (result) onFinished(result);
       const next = toHudState(snapshot);
       setHud((current) => (isSameHud(current, next) ? current : next));
       request = requestAnimationFrame(onFrame);
     });
     return () => cancelAnimationFrame(request);
-  }, [session, paintBattle, battlePicture]);
+  }, [session, paintBattle, battlePicture, onFinished]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (status) => {

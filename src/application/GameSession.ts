@@ -1,5 +1,7 @@
 import { getCatalog } from '@/content';
 import type { LevelDefinition } from '@/content/schemas/level';
+import type { LevelResult } from '@/domain/progression';
+import { calculateFinalScore, calculateStars } from '@/domain/scoring';
 import type { GameCommand } from '@/engine/commands';
 import { GameEngine } from '@/engine/GameEngine';
 import { GameLoop } from '@/engine/GameLoop';
@@ -9,8 +11,9 @@ import type { GameSnapshot } from '@/engine/snapshot';
 export class GameSession {
   private readonly engine: GameEngine;
   private readonly loop: GameLoop;
+  private pendingResult: LevelResult | null = null;
 
-  constructor(level: LevelDefinition) {
+  constructor(private readonly level: LevelDefinition) {
     this.engine = new GameEngine(level, getCatalog());
     this.loop = new GameLoop(this.engine);
   }
@@ -25,14 +28,36 @@ export class GameSession {
 
   advance(frameDeltaSeconds: number): GameSnapshot {
     this.loop.advance(frameDeltaSeconds);
-    // Nothing consumes events yet; drain them so they cannot pile up.
-    this.engine.drainEvents();
-    return this.engine.getSnapshot();
+    const snapshot = this.engine.getSnapshot();
+    for (const event of this.engine.drainEvents()) {
+      if (event.type === 'LevelWon') this.pendingResult = this.createResult('victory', snapshot);
+      if (event.type === 'LevelLost') this.pendingResult = this.createResult('defeat', snapshot);
+    }
+    return snapshot;
+  }
+
+  /** Returns the result once, after the level ends, so it cannot be saved twice. */
+  takeResult(): LevelResult | null {
+    const result = this.pendingResult;
+    this.pendingResult = null;
+    return result;
   }
 
   /** Pauses and drops partial frame time. The player must resume. */
   suspend(): void {
     this.engine.dispatch({ type: 'PAUSE' });
     this.loop.reset();
+  }
+
+  private createResult(outcome: LevelResult['outcome'], snapshot: GameSnapshot): LevelResult {
+    const { startingLives, starThresholds, id } = this.level;
+    return {
+      levelId: id,
+      outcome,
+      stars:
+        outcome === 'victory' ? calculateStars(snapshot.lives, startingLives, starThresholds) : 0,
+      score: calculateFinalScore(snapshot.enemyScore, snapshot.lives),
+      livesRemaining: snapshot.lives,
+    };
   }
 }

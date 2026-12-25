@@ -38,6 +38,7 @@ export class GameEngine {
       elapsedSeconds: 0,
       gold: this.plan.startingGold,
       lives: this.plan.startingLives,
+      enemyScore: 0,
       wave: {
         status: 'waiting',
         index: 0,

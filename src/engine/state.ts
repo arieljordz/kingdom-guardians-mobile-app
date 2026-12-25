@@ -93,6 +93,8 @@ export interface GameState {
   elapsedSeconds: number;
   gold: number;
   lives: number;
+  /** Score from defeated enemies only. Lives are added when the level ends. */
+  enemyScore: number;
   wave: WaveState;
   /** In spawn order, which also decides targeting ties. */
   readonly enemies: Map<string, EnemyState>;

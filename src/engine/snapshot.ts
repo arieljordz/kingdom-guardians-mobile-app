@@ -62,6 +62,7 @@ export interface GameSnapshot {
   readonly elapsedSeconds: number;
   readonly gold: number;
   readonly lives: number;
+  readonly enemyScore: number;
   readonly waveStatus: WaveStatus;
   /** 1-based number of the current or upcoming wave. */
   readonly waveNumber: number;
@@ -116,6 +117,7 @@ export function createSnapshot(
     elapsedSeconds: state.elapsedSeconds,
     gold: state.gold,
     lives: state.lives,
+    enemyScore: state.enemyScore,
     waveStatus: state.wave.status,
     waveNumber: state.wave.index + 1,
     totalWaves: plan.waves.length,

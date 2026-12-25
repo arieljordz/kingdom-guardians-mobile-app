@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { getCatalog } from '@/content';
+import { findLevel, getCampaignOrder, getCatalog } from '@/content';
 import type { LevelDefinition } from '@/content/schemas/level';
+import { getNextLevelId } from '@/domain/progression';
 import type { GameCommand } from '@/engine/commands';
 import type { Vec2 } from '@/engine/math/geometry';
 import { GameButton } from '@/presentation/components/GameButton';
@@ -14,11 +15,12 @@ import { useBattlefieldStore } from '@/store/battlefieldStore';
 import { Battlefield } from './Battlefield';
 import { getBuildOptions } from './buildOptions';
 import { BuildPanel } from './BuildPanel';
-import { GameOverlay } from './GameOverlay';
+import { PauseOverlay, ResultOverlay } from './GameOverlay';
 import { HeroControls } from './HeroControls';
 import { getStartWaveLabel, type HudState } from './hud';
 import { TowerPanel } from './TowerPanel';
 import { useGameSession } from './useGameSession';
+import { useSaveResult } from './useSaveResult';
 
 /** Pads below this height get their panel at the top, so the panel never covers the pad. */
 const LOWER_HALF = 0.5;
@@ -36,7 +38,9 @@ export function GameScreen({ level }: { level: LevelDefinition }) {
 
 function GameAttempt({ level, onRestart }: { level: LevelDefinition; onRestart: () => void }) {
   const router = useRouter();
-  const { hud, battlePicture, dispatch } = useGameSession(level);
+  const { finished, save } = useSaveResult();
+  const { hud, battlePicture, dispatch } = useGameSession(level, save);
+  const nextLevelId = getNextLevelId(getCampaignOrder(), level.id);
   const selection = useBattlefieldStore((state) => state.selection);
   const select = useBattlefieldStore((state) => state.select);
   const isHeroSelected = selection?.type === 'hero' && hud.hero.health > 0;
@@ -91,12 +95,26 @@ function GameAttempt({ level, onRestart }: { level: LevelDefinition; onRestart: 
           )}
         </View>
       </View>
-      <GameOverlay
-        hud={hud}
-        onResume={() => dispatch({ type: 'RESUME' })}
-        onRestart={onRestart}
-        onLeave={leave}
-      />
+      {finished && (
+        <ResultOverlay
+          finished={finished}
+          nextLevelName={nextLevelId ? findLevel(nextLevelId)?.name : undefined}
+          onRetrySave={() => save(finished.result)}
+          onNextLevel={() => {
+            if (!nextLevelId) return;
+            router.replace({ pathname: '/briefing/[levelId]', params: { levelId: nextLevelId } });
+          }}
+          onRestart={onRestart}
+          onLeave={leave}
+        />
+      )}
+      {!finished && hud.isPaused && (
+        <PauseOverlay
+          onResume={() => dispatch({ type: 'RESUME' })}
+          onRestart={onRestart}
+          onLeave={leave}
+        />
+      )}
     </SafeAreaView>
   );
 }

@@ -79,36 +79,30 @@ CREATE INDEX IF NOT EXISTS idx_level_progress_unlocked
 ### 4. Seed and first-run behavior
 
 1. Apply migrations in ascending version order.
-2. Create one local player profile with a generated UUID.
+2. Create one local player profile with a random 128-bit ID.
 3. Insert default settings and an empty statistics row.
-4. Insert initial progress for the first playable level (`unlocked = 1`).
+4. Insert initial progress for the first playable level (`unlocked = 1`). On every start, also unlock any level whose predecessor is already completed, so levels added in an update open correctly.
 5. Do not seed every static level definition into SQLite; read content from bundled data.
 
 ### 5. Saving a result
 
-Perform result updates in a transaction. Every finished level counts as one attempt, whether won or lost.
+Perform result updates in a transaction. Every finished level counts as one attempt, whether won or lost. A result for a locked or unknown level is rejected.
+
+`player_statistics` exists but nothing writes to it yet.
 
 **Victory.** Preserve the best result:
 
 ```sql
-INSERT INTO level_progress (
-  player_id, level_id, unlocked, completed, best_stars,
-  best_score, best_lives_remaining, attempts,
-  first_completed_at, last_played_at, updated_at
-)
-VALUES (?, ?, 1, 1, ?, ?, ?, 1, CURRENT_TIMESTAMP,
-        CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
-ON CONFLICT(player_id, level_id) DO UPDATE SET
+UPDATE level_progress SET
   completed = 1,
-  best_stars = MAX(level_progress.best_stars, excluded.best_stars),
-  best_score = MAX(level_progress.best_score, excluded.best_score),
-  best_lives_remaining = MAX(level_progress.best_lives_remaining,
-                             excluded.best_lives_remaining),
-  attempts = level_progress.attempts + 1,
-  first_completed_at = COALESCE(level_progress.first_completed_at,
-                                CURRENT_TIMESTAMP),
+  best_stars = MAX(best_stars, ?),
+  best_score = MAX(best_score, ?),
+  best_lives_remaining = MAX(best_lives_remaining, ?),
+  attempts = attempts + 1,
+  first_completed_at = COALESCE(first_completed_at, CURRENT_TIMESTAMP),
   last_played_at = CURRENT_TIMESTAMP,
-  updated_at = CURRENT_TIMESTAMP;
+  updated_at = CURRENT_TIMESTAMP
+WHERE player_id = ? AND level_id = ? AND unlocked = 1;
 ```
 
 **Defeat.** Record the attempt without changing completion or best results:
@@ -118,7 +112,7 @@ UPDATE level_progress SET
   attempts = attempts + 1,
   last_played_at = CURRENT_TIMESTAMP,
   updated_at = CURRENT_TIMESTAMP
-WHERE player_id = ? AND level_id = ?;
+WHERE player_id = ? AND level_id = ? AND unlocked = 1;
 ```
 
 A playable level always has a row, because unlocking creates it. Treat zero updated rows as an error.

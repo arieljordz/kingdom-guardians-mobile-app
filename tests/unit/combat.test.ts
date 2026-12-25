@@ -99,6 +99,7 @@ function makeState(enemies: EnemyState[], projectiles: ProjectileState[] = []): 
     elapsedSeconds: 0,
     gold: 0,
     lives: 20,
+    enemyScore: 0,
     wave: { status: 'active', index: 0, countdownSeconds: 0, elapsedSeconds: 0, spawnedCount: 0 },
     enemies: new Map(enemies.map((enemy) => [enemy.id, enemy])),
     hero: {

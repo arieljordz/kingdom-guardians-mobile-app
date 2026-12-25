@@ -1,48 +1,96 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { GameButton } from '@/presentation/components/GameButton';
+import { describeStars, formatStars } from '@/presentation/components/stars';
 import { colors, spacing } from '@/presentation/theme/theme';
 
-import type { HudState } from './hud';
+import type { FinishedLevel } from './useSaveResult';
 
-interface GameOverlayProps {
-  hud: HudState;
+interface PauseOverlayProps {
   onResume: () => void;
   onRestart: () => void;
   onLeave: () => void;
 }
 
-function getMessage(hud: HudState): { title: string; detail: string } | null {
-  if (hud.phase === 'victory') {
-    return { title: 'Victory', detail: `The road is safe. Lives left: ${hud.lives}` };
-  }
-  if (hud.phase === 'defeat') {
-    return { title: 'Defeat', detail: `The kingdom fell on wave ${hud.waveNumber}.` };
-  }
-  return hud.isPaused ? { title: 'Paused', detail: 'The battle is waiting for you.' } : null;
+export function PauseOverlay({ onResume, onRestart, onLeave }: PauseOverlayProps) {
+  return (
+    <Overlay title="Paused">
+      <Text style={styles.detail}>The battle is waiting for you.</Text>
+      <View style={styles.actions}>
+        <GameButton label="Resume" onPress={onResume} />
+        <GameButton label="Restart" variant="secondary" onPress={onRestart} />
+        <GameButton label="Leave" variant="secondary" onPress={onLeave} />
+      </View>
+    </Overlay>
+  );
 }
 
-export function GameOverlay({ hud, onResume, onRestart, onLeave }: GameOverlayProps) {
-  const message = getMessage(hud);
-  if (!message) return null;
-  const canResume = hud.phase === 'ready' || hud.phase === 'playing';
+interface ResultOverlayProps {
+  finished: FinishedLevel;
+  nextLevelName: string | undefined;
+  onRetrySave: () => void;
+  onNextLevel: () => void;
+  onRestart: () => void;
+  onLeave: () => void;
+}
 
+export function ResultOverlay({
+  finished: { result, saveStatus },
+  nextLevelName,
+  onRetrySave,
+  onNextLevel,
+  onRestart,
+  onLeave,
+}: ResultOverlayProps) {
+  const isVictory = result.outcome === 'victory';
+  const canContinue = isVictory && nextLevelName !== undefined;
+
+  return (
+    <Overlay title={isVictory ? 'Victory' : 'Defeat'}>
+      {isVictory ? (
+        <>
+          <Text accessibilityLabel={describeStars(result.stars)} style={styles.stars}>
+            {formatStars(result.stars)}
+          </Text>
+          <Text style={styles.detail}>
+            Score {result.score} · Lives left {result.livesRemaining}
+          </Text>
+          {canContinue && <Text style={styles.detail}>Next level: {nextLevelName}</Text>}
+        </>
+      ) : (
+        <Text style={styles.detail}>The kingdom fell. Try different towers.</Text>
+      )}
+      {saveStatus === 'saving' && <Text style={styles.detail}>Saving…</Text>}
+      {saveStatus === 'failed' && (
+        <View accessibilityRole="alert" style={styles.actions}>
+          <Text style={styles.detail}>Your result could not be saved.</Text>
+          <GameButton label="Save again" onPress={onRetrySave} />
+        </View>
+      )}
+      <View style={styles.actions}>
+        {canContinue && (
+          <GameButton label="Next level" disabled={saveStatus !== 'saved'} onPress={onNextLevel} />
+        )}
+        <GameButton
+          label={isVictory ? 'Play again' : 'Try again'}
+          variant={canContinue ? 'secondary' : 'primary'}
+          onPress={onRestart}
+        />
+        <GameButton label="Leave" variant="secondary" onPress={onLeave} />
+      </View>
+    </Overlay>
+  );
+}
+
+function Overlay({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View accessibilityViewIsModal style={styles.backdrop}>
       <View style={styles.card}>
         <Text accessibilityRole="header" style={styles.title}>
-          {message.title}
+          {title}
         </Text>
-        <Text style={styles.detail}>{message.detail}</Text>
-        <View style={styles.actions}>
-          {canResume && <GameButton label="Resume" onPress={onResume} />}
-          <GameButton
-            label="Restart"
-            variant={canResume ? 'secondary' : 'primary'}
-            onPress={onRestart}
-          />
-          <GameButton label="Leave" variant="secondary" onPress={onLeave} />
-        </View>
+        {children}
       </View>
     </View>
   );
@@ -64,6 +112,13 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
   },
   title: { color: colors.text, fontSize: 26, fontWeight: '800', textAlign: 'center' },
+  stars: { color: colors.accent, fontSize: 40, textAlign: 'center' },
   detail: { color: colors.textMuted, fontSize: 16, textAlign: 'center' },
-  actions: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm },
+  actions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
 });

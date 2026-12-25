@@ -24,6 +24,11 @@ export function findLevel(levelId: string): LevelDefinition | undefined {
   return getCatalog().levels.find((level) => level.id === levelId);
 }
 
+/** Every level ID in campaign order, across worlds. */
+export function getCampaignOrder(): string[] {
+  return getCatalog().worlds.flatMap((world) => world.levelIds);
+}
+
 /** Returns a world's levels in play order. */
 export function getWorldLevels(world: WorldDefinition): LevelDefinition[] {
   return world.levelIds.flatMap((levelId) => findLevel(levelId) ?? []);

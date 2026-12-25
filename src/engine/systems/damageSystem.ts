@@ -1,4 +1,5 @@
 import type { DamageType } from '@/content/schemas/common';
+import { SCORE_PER_GOLD_REWARD } from '@/domain/scoring';
 
 import type { EmitEvent } from '../events';
 import type { EnemyState, GameState, SlowEffect } from '../state';
@@ -29,6 +30,7 @@ export function resolveDeaths(state: GameState, emit: EmitEvent): void {
     if (enemy.health > 0) continue;
     state.enemies.delete(enemy.id);
     emit({ type: 'EnemyDefeated', enemyId: enemy.id, goldReward: enemy.goldReward });
+    state.enemyScore += enemy.goldReward * SCORE_PER_GOLD_REWARD;
     addGold(state, enemy.goldReward, emit);
   }
 }
