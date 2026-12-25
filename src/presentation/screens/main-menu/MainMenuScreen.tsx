@@ -8,7 +8,7 @@ import { GameText } from '@/presentation/components/GameText';
 import { PrimaryButton } from '@/presentation/components/buttons/PrimaryButton';
 import { SecondaryButton } from '@/presentation/components/buttons/SecondaryButton';
 import { Fireflies } from '@/presentation/components/layout/Fireflies';
-import { backgrounds, colors, crest, isLargeScreen, spacing } from '@/presentation/theme';
+import { backgrounds, colors, emblem, isLargeScreen, spacing } from '@/presentation/theme';
 import { useProgressStore } from '@/store/progressStore';
 
 export function MainMenuScreen() {
@@ -27,8 +27,8 @@ export function MainMenuScreen() {
           <View style={styles.title}>
             <Image
               accessible={false}
-              source={crest}
-              style={isLarge ? styles.largeCrest : styles.crest}
+              source={emblem}
+              style={isLarge ? styles.largeEmblem : styles.emblem}
             />
             <GameText isOnArt accessibilityRole="header" variant="gameTitle" tone="gold">
               Kingdom{'\n'}Guardians
@@ -86,8 +86,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.md,
   },
   title: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  crest: { width: 104, height: 104 },
-  largeCrest: { width: 150, height: 150 },
+  emblem: { width: 144, height: 98 },
+  largeEmblem: { width: 206, height: 140 },
   actions: { width: MENU_WIDTH, gap: spacing.sm },
   row: { flexDirection: 'row', gap: spacing.sm },
   half: { flex: 1 },

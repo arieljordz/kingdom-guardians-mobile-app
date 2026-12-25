@@ -1,14 +1,15 @@
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getCatalog } from '@/content';
 import type { LevelDefinition } from '@/content/schemas/level';
 import type { GameCommand } from '@/engine/commands';
-import { spacing } from '@/presentation/theme';
+import { borderWidth, colors, spacing, stoneTexture } from '@/presentation/theme';
 import { useBattlefieldStore } from '@/store/battlefieldStore';
 
 import { HUD, type BattleLayout } from './battleLayout';
-import { HeroControls } from './HeroControls';
+import { HeroAbilities } from './HeroAbilities';
+import { HeroBadge } from './HeroBadge';
 import type { HudState } from './hud';
 import { StartWaveControl } from './StartWaveControl';
 import { TipBanner } from './TipBanner';
@@ -68,24 +69,52 @@ export function GameHUD({
         },
       ]}
     >
+      <View
+        pointerEvents="none"
+        style={[styles.ledge, { height: HUD.bar * hudScale * LEDGE_SHARE + safeArea.bottom }]}
+      >
+        <Image
+          accessible={false}
+          source={stoneTexture}
+          resizeMode="repeat"
+          style={styles.texture}
+        />
+      </View>
       <View pointerEvents="box-none" style={styles.area}>
         <TopStatusBar
           level={level}
           hud={hud}
           layout={layout}
-          tip={tip && <TipBanner tip={tip} isUrgent={bossTip !== null} />}
+          hero={
+            hero && (
+              <HeroBadge
+                definition={hero}
+                hero={hud.hero}
+                canMove={level.hero.canMove}
+                isSelected={isHeroSelected}
+                controlSize={controlSize}
+                onToggleSelected={() => select(isHeroSelected ? null : { type: 'hero' })}
+              />
+            )
+          }
+          tip={
+            tip && (
+              <TipBanner
+                tip={tip}
+                isUrgent={bossTip !== null}
+                maxLines={layout.statusPlace === 'side' ? 7 : 2}
+              />
+            )
+          }
           dispatch={dispatch}
         />
         <View pointerEvents="box-none" style={styles.bar}>
           {hero && (
-            <HeroControls
+            <HeroAbilities
               definition={hero}
               hero={hud.hero}
-              canMove={level.hero.canMove}
-              isSelected={isHeroSelected}
               controlSize={controlSize}
-              onToggleSelected={() => select(isHeroSelected ? null : { type: 'hero' })}
-              onUseAbility={(abilityId) => dispatch({ type: 'ACTIVATE_HERO_ABILITY', abilityId })}
+              onUse={(abilityId) => dispatch({ type: 'ACTIVATE_HERO_ABILITY', abilityId })}
             />
           )}
           <TowerBuildBar
@@ -121,13 +150,27 @@ export function GameHUD({
           />
         )}
         {/* Last, so an open tower panel cannot hide it. */}
-        <WaveNotification offset={layout.mode === 'band' ? HUD.band * hudScale : 0} />
+        <WaveNotification offset={layout.topHeight} />
       </View>
     </View>
   );
 }
 
+/** The controls rise above the stone ledge they stand on. */
+const LEDGE_SHARE = 0.62;
+
 const styles = StyleSheet.create({
+  ledge: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    borderTopWidth: borderWidth.thick,
+    borderTopColor: colors.border.subtle,
+    backgroundColor: colors.background.frame,
+    overflow: 'hidden',
+  },
+  texture: { width: '100%', height: '100%' },
   area: { flex: 1, justifyContent: 'space-between' },
   bar: {
     flexDirection: 'row',

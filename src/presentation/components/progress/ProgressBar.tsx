@@ -5,7 +5,7 @@ import { colors, radius } from '@/presentation/theme';
 interface ProgressBarProps {
   /** From 0 to 1. */
   value: number;
-  tone?: 'gold' | 'health';
+  tone?: 'gold' | 'hero';
   height?: number;
 }
 
@@ -14,7 +14,7 @@ export function ProgressBar({ value, tone = 'gold', height = 8 }: ProgressBarPro
   const width = `${Math.min(Math.max(value, 0), 1) * 100}%` as const;
   return (
     <View style={[styles.track, { height }]}>
-      <View style={[styles.fill, tone === 'health' && styles.health, { width }]} />
+      <View style={[styles.fill, tone === 'hero' && styles.hero, { width }]} />
     </View>
   );
 }
@@ -29,5 +29,5 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   fill: { height: '100%', backgroundColor: colors.accent.goldLight },
-  health: { backgroundColor: colors.status.healthBright },
+  hero: { backgroundColor: colors.status.success },
 });

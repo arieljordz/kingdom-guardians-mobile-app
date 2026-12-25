@@ -6,48 +6,49 @@ import type { LevelDefinition } from '@/content/schemas/level';
 import type { GameCommand } from '@/engine/commands';
 import { GameText } from '@/presentation/components/GameText';
 import { IconButton } from '@/presentation/components/buttons/IconButton';
-import { FantasyPanel } from '@/presentation/components/panels/FantasyPanel';
+import { TooltipPanel } from '@/presentation/components/panels/TooltipPanel';
 import { GoldCounter } from '@/presentation/components/resources/GoldCounter';
 import { LivesCounter } from '@/presentation/components/resources/LivesCounter';
-import { ResourceCounter } from '@/presentation/components/resources/ResourceCounter';
 import { WaveIndicator } from '@/presentation/components/resources/WaveIndicator';
 import { MIN_TOUCH_SIZE, spacing } from '@/presentation/theme';
 
-import { HUD, type BattleLayout } from './battleLayout';
-import type { HudState } from './hud';
+import type { BattleLayout } from './battleLayout';
+import { getWaveStatus, type HudState } from './hud';
 
 interface TopStatusBarProps {
   level: LevelDefinition;
   hud: HudState;
   layout: BattleLayout;
-  /** Placed where it cannot cover the battle. */
+  /** The hero's portrait and health. */
+  hero: ReactNode;
+  /** Takes the place of the wave status, so it cannot cover the battle. */
   tip: ReactNode;
   dispatch: (command: GameCommand) => void;
 }
 
-export function TopStatusBar({ level, hud, layout, tip, dispatch }: TopStatusBarProps) {
-  const isStacked = layout.mode === 'corners';
+export function TopStatusBar({ level, hud, layout, hero, tip, dispatch }: TopStatusBarProps) {
   const levelNumber = getCampaignOrder().indexOf(level.id) + 1;
-  const buttonSize = layout.controlSize === 'large' ? 56 : MIN_TOUCH_SIZE;
+  const buttonSize = layout.controlSize === 'large' ? 60 : MIN_TOUCH_SIZE;
+  const isBeside = layout.statusPlace === 'side';
+  const status = tip ?? (
+    <TooltipPanel style={styles.status}>
+      <GameText isHud variant="small" tone="secondary" numberOfLines={isBeside ? 3 : 1}>
+        {getWaveStatus(hud) ?? `Level ${levelNumber}: ${level.name}`}
+      </GameText>
+    </TooltipPanel>
+  );
   return (
     <View pointerEvents="box-none" style={styles.root}>
-      <FantasyPanel
-        isCompact
-        style={isStacked && styles.stackedPanel}
-        contentStyle={isStacked ? styles.stack : styles.row}
-      >
-        <GameText isHud variant="label" tone="secondary" numberOfLines={1}>
-          {isStacked || (tip && layout.controlSize !== 'large')
-            ? `Level ${levelNumber}`
-            : `Level ${levelNumber}, ${level.name}`}
-        </GameText>
-        <GoldCounter gold={hud.gold} />
-        <LivesCounter lives={hud.lives} startingLives={level.startingLives} />
-        <WaveIndicator wave={hud.waveNumber} totalWaves={hud.totalWaves} />
-        <ResourceCounter icon="enemies" label="Enemies left" value={hud.enemiesRemaining} />
-      </FantasyPanel>
-      {!isStacked && <View style={styles.tip}>{tip}</View>}
-      <View pointerEvents="box-none" style={isStacked && styles.column}>
+      {hero}
+      <View pointerEvents="none" style={styles.middle}>
+        <View style={[styles.counters, layout.controlSize === 'compact' && styles.close]}>
+          <GoldCounter gold={hud.gold} />
+          <LivesCounter lives={hud.lives} startingLives={level.startingLives} />
+          <WaveIndicator wave={hud.waveNumber} totalWaves={hud.totalWaves} />
+        </View>
+        {!isBeside && status}
+      </View>
+      <View pointerEvents="box-none" style={isBeside && { width: buttonSize * 2 + spacing.xs }}>
         <View style={styles.buttons}>
           <IconButton
             accessibilityLabel={`Game speed ${hud.speed}x. Change speed.`}
@@ -66,7 +67,7 @@ export function TopStatusBar({ level, hud, layout, tip, dispatch }: TopStatusBar
             onPress={() => dispatch({ type: 'PAUSE' })}
           />
         </View>
-        {isStacked && tip}
+        {isBeside && status}
       </View>
     </View>
   );
@@ -77,18 +78,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
-    padding: spacing.xs,
+    gap: spacing.xs,
+    paddingHorizontal: spacing.xs,
+    paddingTop: spacing.xs,
   },
-  row: {
-    minHeight: 34,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.sm,
-  },
-  stackedPanel: { width: HUD.corner - spacing.xs * 2 },
-  stack: { alignItems: 'flex-start', gap: spacing.xs, paddingHorizontal: spacing.sm },
-  buttons: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.xs },
-  column: { width: HUD.corner - spacing.xs * 2, gap: spacing.xs },
-  tip: { flex: 1, alignItems: 'center', paddingHorizontal: spacing.sm },
+  middle: { flex: 1, alignItems: 'center', gap: 3 },
+  counters: { flexDirection: 'row', gap: spacing.md },
+  close: { gap: spacing.xs },
+  status: { paddingVertical: 2 },
+  buttons: { flexDirection: 'row', gap: spacing.xs, marginBottom: spacing.xs },
 });

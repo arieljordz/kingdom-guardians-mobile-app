@@ -3,19 +3,13 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 // Installed with React Native Skia, which draws the game itself.
-const CanvasKitInit = require('canvaskit-wasm/bin/canvaskit.js');
+const CanvasKitInit = require('canvaskit-wasm/bin/full/canvaskit.js');
+
+const { createRandom } = require('./random');
+const { render } = require('./sculpt');
 
 const ROOT = path.join(__dirname, '..', '..');
 const INK = '#2B2118';
-
-/** Repeatable random numbers, so regenerating the art never changes it. */
-function createRandom(seed) {
-  let state = seed;
-  return () => {
-    state = (state * 1664525 + 1013904223) % 4294967296;
-    return state / 4294967296;
-  };
-}
 
 async function createKit() {
   const kit = await CanvasKitInit();
@@ -50,6 +44,93 @@ async function createKit() {
     if (blur) paint.setMaskFilter(kit.MaskFilter.MakeBlur(kit.BlurStyle.Normal, blur, true));
     return paint;
   };
+
+  const encode = (surface, file) => {
+    const target = path.join(ROOT, 'assets', file);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    const isPhoto = file.endsWith('.jpg');
+    const format = isPhoto ? kit.ImageFormat.JPEG : kit.ImageFormat.PNG;
+    const bytes = surface.makeImageSnapshot().encodeToBytes(format, 88);
+    if (!bytes) throw new Error(`Could not encode ${file}`);
+    fs.writeFileSync(target, Buffer.from(bytes));
+    surface.delete();
+  };
+
+  const toImage = ({ width, height }, pixels) =>
+    kit.MakeImage(
+      {
+        width,
+        height,
+        alphaType: kit.AlphaType.Unpremul,
+        colorType: kit.ColorType.RGBA_8888,
+        colorSpace: kit.ColorSpace.SRGB,
+      },
+      pixels,
+      width * 4,
+    );
+
+  /** Renders a 3D model at twice its size, scales it down and lets bright parts bloom. */
+  const drawModel = ({ build, width, height, pixelWidth = width, backdrop, ...camera }) => {
+    const scale = pixelWidth / width;
+    const result = render(build, { width, height, scale: scale * 2, ...camera });
+    const surface = kit.MakeSurface(pixelWidth, Math.round(height * scale));
+    const canvas = surface.getCanvas();
+    canvas.clear(kit.TRANSPARENT);
+    if (backdrop) {
+      const { width: w, height: h } = { width: pixelWidth, height: height * scale };
+      canvas.drawPaint(
+        createPaint({ colors: backdrop, center: [w * 0.4, h * 0.35], radius: w * 0.75 }),
+      );
+    }
+    canvas.scale(0.5, 0.5);
+    const draw = (pixels, paint) =>
+      canvas.drawImageOptions(
+        toImage(result, pixels),
+        0,
+        0,
+        kit.FilterMode.Linear,
+        kit.MipmapMode.None,
+        paint,
+      );
+    draw(result.pixels, null);
+    if (result.glow) {
+      for (const [sigma, alpha] of [
+        [5, 0.55],
+        [16, 0.6],
+      ]) {
+        const paint = new kit.Paint();
+        paint.setImageFilter(kit.ImageFilter.MakeBlur(sigma, sigma, kit.TileMode.Decal, null));
+        paint.setBlendMode(kit.BlendMode.Screen);
+        paint.setAlphaf(alpha);
+        draw(result.glow, paint);
+      }
+    }
+    return surface;
+  };
+
+  const saveModel = (model) => encode(drawModel(model), model.file);
+  const renderPicture = (model) => drawModel(model).makeImageSnapshot();
+
+  /** Fills a picture with the [red, green, blue] of every pixel. */
+  const savePixels = (file, width, height, getColor) => {
+    const pixels = new Uint8Array(width * height * 4);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const at = (y * width + x) * 4;
+        getColor(x, y).forEach((value, channel) => {
+          pixels[at + channel] = Math.min(Math.max(value, 0), 255);
+        });
+        pixels[at + 3] = 255;
+      }
+    }
+    const surface = kit.MakeSurface(width, height);
+    surface.getCanvas().drawImage(toImage({ width, height }, pixels), 0, 0, null);
+    encode(surface, file);
+  };
+
+  /** Reads a picture that was generated earlier. */
+  const loadPicture = (file) =>
+    kit.MakeImageFromEncoded(fs.readFileSync(path.join(ROOT, 'assets', file)));
 
   /** Wraps a canvas with the few operations the artwork needs. */
   const createPen = (canvas) => {
@@ -88,6 +169,24 @@ async function createKit() {
         draw();
         canvas.restore();
       },
+      /** Draws a loaded picture `width` wide with its top left corner at x, y. */
+      picture(image, x, y, width, { flip = false, alpha = 1 } = {}) {
+        const paint = new kit.Paint();
+        paint.setAlphaf(alpha);
+        const height = (width * image.height()) / image.width();
+        canvas.save();
+        canvas.translate(flip ? x + width : x, y);
+        if (flip) canvas.scale(-1, 1);
+        canvas.drawImageRectOptions(
+          image,
+          kit.XYWHRect(0, 0, image.width(), image.height()),
+          kit.XYWHRect(0, 0, width, height),
+          kit.FilterMode.Linear,
+          kit.MipmapMode.None,
+          paint,
+        );
+        canvas.restore();
+      },
       at(x, y, scale, draw, { flip = false, angle = 0 } = {}) {
         canvas.save();
         canvas.translate(x, y);
@@ -108,13 +207,10 @@ async function createKit() {
     canvas.clear(kit.TRANSPARENT);
     canvas.scale(scale, scale);
     draw(createPen(canvas));
-    const target = path.join(ROOT, 'assets', file);
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.writeFileSync(target, Buffer.from(surface.makeImageSnapshot().encodeToBytes()));
-    surface.delete();
+    encode(surface, file);
   };
 
-  return { save };
+  return { save, saveModel, savePixels, loadPicture, renderPicture };
 }
 
 module.exports = { createKit, createRandom, INK };

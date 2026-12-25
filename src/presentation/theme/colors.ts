@@ -1,8 +1,9 @@
 /** The only place that names raw colors. Components use these tokens. */
 const palette = {
-  forestDark: '#263D32',
-  forestDeep: '#1B2B24',
-  forestGreen: '#405849',
+  slate: '#2A2D32',
+  slateDeep: '#16181B',
+  slateLight: '#434850',
+  bronze: '#A77B42',
   gold: '#C69A42',
   goldLight: '#E6C778',
   crimson: '#873E39',
@@ -12,23 +13,23 @@ const palette = {
   parchmentLight: '#F6EBCF',
   stone: '#77736A',
   ink: '#2B2118',
-  wood: '#573A22',
+  stoneDark: '#3A3B3D',
   white: '#FFFFFF',
 } as const;
 
 export const colors = {
   background: {
-    primary: palette.forestDark,
-    secondary: palette.forestGreen,
-    deep: palette.forestDeep,
+    primary: palette.slate,
+    secondary: palette.slateLight,
+    deep: palette.slateDeep,
     parchment: palette.parchment,
     parchmentLight: palette.parchmentLight,
-    wood: palette.wood,
-    scrim: 'rgba(15, 22, 18, 0.72)',
+    frame: palette.stoneDark,
+    scrim: 'rgba(10, 12, 16, 0.72)',
     /** Dims artwork that should stay recognizable. */
-    veil: 'rgba(15, 22, 18, 0.5)',
+    veil: 'rgba(10, 12, 16, 0.5)',
     /** Behind text that sits directly on artwork. */
-    banner: 'rgba(27, 43, 36, 0.92)',
+    banner: 'rgba(22, 24, 28, 0.92)',
   },
   accent: {
     gold: palette.gold,
@@ -36,8 +37,8 @@ export const colors = {
   },
   border: {
     ink: palette.ink,
-    gold: palette.gold,
-    subtle: '#6E8576',
+    gold: palette.bronze,
+    subtle: '#6F747C',
   },
   status: {
     health: palette.crimson,
@@ -62,20 +63,22 @@ export const colors = {
   effects: {
     highlight: 'rgba(255, 255, 255, 0.28)',
     lowlight: 'rgba(0, 0, 0, 0.28)',
-    cooldown: 'rgba(15, 22, 18, 0.78)',
+    cooldown: 'rgba(10, 12, 16, 0.78)',
     mote: '#FFE9A8',
     shadow: 'rgba(0, 0, 0, 0.45)',
+    /** Around the chosen tower card. */
+    glow: 'rgba(255, 196, 64, 0.85)',
   },
   battlefield: {
-    grass: '#6B9A50',
-    grassLight: '#7DAE5C',
-    grassDark: '#58863F',
-    roadEdge: '#7A5C38',
-    road: '#CFAE78',
-    roadLight: '#DDC08D',
-    roadMark: '#B4925E',
+    grass: '#5F8A36',
+    sunlight: '#B9D46A',
+    shade: '#26441A',
+    roadEdge: '#5B4425',
+    road: '#C79F68',
+    roadLight: '#EED3A0',
     outline: '#1B1B1B',
-    health: '#F6EBCF',
+    health: '#E8463A',
+    arrow: '#F6EBCF',
     heroHealth: '#A6D977',
     range: '#FFF3C4',
     rangeFill: 'rgba(255, 243, 196, 0.16)',

@@ -1,7 +1,15 @@
 import { loadData, Skia, type SkImage } from '@shopify/react-native-skia';
 import { useCallback, useEffect, useState } from 'react';
 
-import { enemyArt, heroArt, scenery, towerArt, type SceneryId } from '@/presentation/theme';
+import {
+  enemyArt,
+  ground,
+  heroArt,
+  scenery,
+  towerArt,
+  type GroundId,
+  type SceneryId,
+} from '@/presentation/theme';
 
 /** Every picture the battlefield draws, decoded and ready for Skia. */
 export interface BattleArt {
@@ -9,6 +17,7 @@ export interface BattleArt {
   readonly heroes: ReadonlyMap<string, SkImage>;
   readonly towers: ReadonlyMap<string, readonly SkImage[]>;
   readonly scenery: Readonly<Record<SceneryId, SkImage>>;
+  readonly ground: Readonly<Record<GroundId, SkImage>>;
 }
 
 async function loadImage(source: number): Promise<SkImage> {
@@ -27,10 +36,11 @@ async function loadAll<T>(
 }
 
 async function loadBattleArt(): Promise<BattleArt> {
-  const [enemies, heroes, sceneryImages, towers] = await Promise.all([
+  const [enemies, heroes, sceneryImages, groundImages, towers] = await Promise.all([
     loadAll(enemyArt, loadImage),
     loadAll(heroArt, ({ unit }) => loadImage(unit)),
     loadAll(scenery, loadImage),
+    loadAll(ground, loadImage),
     Promise.all(
       Object.entries(towerArt).map(
         async ([id, levels]) => [id, await Promise.all(levels.map(loadImage))] as const,
@@ -42,6 +52,7 @@ async function loadBattleArt(): Promise<BattleArt> {
     heroes: new Map(heroes),
     towers: new Map(towers),
     scenery: Object.fromEntries(sceneryImages) as Record<SceneryId, SkImage>,
+    ground: Object.fromEntries(groundImages) as Record<GroundId, SkImage>,
   };
 }
 

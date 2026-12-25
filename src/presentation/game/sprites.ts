@@ -7,7 +7,8 @@ import {
   type SkRect,
 } from '@shopify/react-native-skia';
 
-import { UNIT_ANCHOR_Y } from './battlefieldLayout';
+import { UNIT_ANCHOR_Y, type Entrance } from './battlefieldLayout';
+import type { DecorationKind } from './terrain';
 
 /** Where a picture sits around its position, as shares of its size. */
 interface Anchor {
@@ -19,10 +20,26 @@ interface Anchor {
 export const ANCHORS = {
   unit: { x: 0.5, y: UNIT_ANCHOR_Y },
   tower: { x: 0.5, y: 0.8 },
-  pad: { x: 0.5, y: 0.55 },
-  plant: { x: 0.5, y: 0.92 },
-  entrance: { x: 0.5, y: 0.72 },
+  pad: { x: 0.5, y: 0.56 },
 } as const satisfies Record<string, Anchor>;
+
+/** Matches the `ground` of each model in scripts/art/models/scenery.js. */
+export const SCENERY_ANCHORS: Record<DecorationKind | Entrance['kind'], Anchor> = {
+  tree: { x: 0.49, y: 0.88 },
+  pine: { x: 0.49, y: 0.89 },
+  bush: { x: 0.48, y: 0.74 },
+  rock: { x: 0.47, y: 0.74 },
+  cliff: { x: 0.46, y: 0.75 },
+  mushrooms: { x: 0.47, y: 0.74 },
+  flowers: { x: 0.5, y: 0.67 },
+  tuft: { x: 0.48, y: 0.75 },
+  house: { x: 0.49, y: 0.75 },
+  banner: { x: 0.45, y: 0.85 },
+  fence: { x: 0.48, y: 0.73 },
+  cart: { x: 0.51, y: 0.69 },
+  cave: { x: 0.5, y: 0.71 },
+  gate: { x: 0.49, y: 0.76 },
+};
 
 export interface Sprite {
   readonly image: SkImage;
@@ -44,7 +61,8 @@ export function createSprite(image: SkImage, width: number, anchor: Anchor): Spr
 
 /** Draws at the canvas origin. */
 export function drawSprite(canvas: SkCanvas, { image, source, target }: Sprite): void {
-  canvas.drawImageRectOptions(image, source, target, FilterMode.Linear, MipmapMode.None);
+  // Small phones shrink the pictures a lot. Mipmaps keep their fine detail from shimmering.
+  canvas.drawImageRectOptions(image, source, target, FilterMode.Linear, MipmapMode.Linear);
 }
 
 export function drawSpriteAt(canvas: SkCanvas, sprite: Sprite, x: number, y: number): void {

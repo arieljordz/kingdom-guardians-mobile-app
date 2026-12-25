@@ -11,33 +11,30 @@ export interface Insets {
   readonly left: number;
 }
 
-/**
- * `band` puts the status along the top edge. `corners` stacks it beside the map,
- * which leaves more height for the battle on long phones.
- */
-export type HudMode = 'band' | 'corners';
-
 /** Compact controls keep the start button on screen on narrow phones. */
 export type ControlSize = 'compact' | 'regular' | 'large';
 
 export interface BattleLayout {
-  readonly mode: HudMode;
   readonly viewport: Viewport;
   readonly controlSize: ControlSize;
+  /** Where the wave status and tips go. Beside the map leaves more height for the battle. */
+  readonly statusPlace: 'top' | 'side';
+  /** Height of the controls along the top edge, in points. */
+  readonly topHeight: number;
   /** Multiplies every value in HUD. */
   readonly hudScale: number;
 }
 
 /** Heights and widths kept free for the controls, in points. */
-export const HUD = { band: 54, corner: 118, bar: 72, gap: 6 } as const;
+export const HUD = { counters: 40, status: 21, bar: 80, side: 112 } as const;
 const LARGE_HUD_SCALE = 1.3;
 /** The bottom controls need this much width at their regular size. */
 const REGULAR_CONTROLS_WIDTH = 700;
 /** Room beside the map for the outer half of a cave or gate, in map units. */
-const ENTRANCE_CLEARANCE = 64;
+const ENTRANCE_CLEARANCE = 72;
 
 /** Room above a build pad for the tower that will stand there, in map units. */
-const TOWER_CLEARANCE = 118;
+const TOWER_CLEARANCE = 112;
 const PAD_CLEARANCE = 48;
 const HERO_CLEARANCE = 60;
 /** Room above an enemy for its health bar. */
@@ -71,7 +68,7 @@ export function getContentRows(level: LevelDefinition): { top: number; bottom: n
   };
 }
 
-/** Finds the arrangement that shows the battle as large as possible. Null before layout. */
+/** Shows the battle as large as possible between the controls. Null before layout. */
 export function createBattleLayout(
   screen: { width: number; height: number },
   safeArea: Insets,
@@ -82,33 +79,28 @@ export function createBattleLayout(
   const width = screen.width - safeArea.left - safeArea.right;
   let controlSize: ControlSize = width < REGULAR_CONTROLS_WIDTH ? 'compact' : 'regular';
   if (isLarge) controlSize = 'large';
-  const height = screen.height - safeArea.top - safeArea.bottom - HUD.bar * hudScale;
+  const contentWidth = MAP_WIDTH + ENTRANCE_CLEARANCE * 2;
   const contentHeight = rows.bottom - rows.top;
 
-  const fit = (mode: HudMode): BattleLayout | null => {
-    const side = mode === 'corners' ? HUD.corner * hudScale : 0;
-    const top = mode === 'corners' ? HUD.gap : HUD.band * hudScale;
-    const freeWidth = width - side * 2;
-    const freeHeight = height - top;
-    if (freeWidth <= 0 || freeHeight <= 0) return null;
-    const scale = Math.min(
-      freeWidth / (MAP_WIDTH + ENTRANCE_CLEARANCE * 2),
-      freeHeight / contentHeight,
-    );
+  const fit = (statusPlace: BattleLayout['statusPlace']): BattleLayout | null => {
+    const topHeight = (HUD.counters + (statusPlace === 'top' ? HUD.status : 0)) * hudScale;
+    const height = screen.height - safeArea.top - safeArea.bottom - topHeight - HUD.bar * hudScale;
+    if (width <= 0 || height <= 0) return null;
+    const scale = Math.min(width / contentWidth, height / contentHeight);
     return {
-      mode,
       controlSize,
       hudScale,
+      statusPlace,
+      topHeight,
       viewport: {
         scale,
         offsetX: safeArea.left + (width - MAP_WIDTH * scale) / 2,
-        offsetY: safeArea.top + top + (freeHeight - contentHeight * scale) / 2 - rows.top * scale,
+        offsetY: safeArea.top + topHeight + (height - contentHeight * scale) / 2 - rows.top * scale,
       },
     };
   };
 
-  const band = fit('band');
-  const corners = fit('corners');
-  if (!band || !corners) return band ?? corners;
-  return corners.viewport.scale > band.viewport.scale ? corners : band;
+  const beside = fit('side');
+  const sideRoom = beside ? (width - contentWidth * beside.viewport.scale) / 2 : 0;
+  return sideRoom >= HUD.side * hudScale ? beside : fit('top');
 }

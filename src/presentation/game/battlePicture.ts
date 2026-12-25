@@ -19,12 +19,15 @@ import type { Effect } from './effects';
 import { ANCHORS, createSprite, drawSprite, type Sprite } from './sprites';
 import { getTowerColor } from './towerLooks';
 
-const HERO_WIDTH = 112;
+const HERO_WIDTH = 142;
 const UNKNOWN_ENEMY_RADIUS = 25;
 
-const HEALTH_BAR = { width: 54, height: 9, border: 2 };
+const HEALTH_BAR = { width: 60, height: 9, border: 3 };
 const FEET = { widthShare: 0.36, heightShare: 0.13 };
 const PROJECTILE_RADIUS = 9;
+/** Magic shots shine. */
+const GLOW = { radius: 20, alpha: 0.35 };
+const GLOWING_SHOTS: ReadonlySet<string> = new Set(['mage', 'frost']);
 const ARROW_LENGTH = 30;
 const DESTINATION_SYMBOL = 'M -12 -9 L 12 9 M -12 9 L 12 -9';
 const HOLD_SYMBOL = 'M -8 0 V -10 C -8 -22 8 -22 8 -10 V 0 M -12 0 H 12 V 16 H -12 Z';
@@ -135,7 +138,7 @@ export function createBattlePainter(art: BattleArt): BattlePainter {
   const enemyBar = fillPaint(colors.battlefield.health);
   const heroBar = fillPaint(colors.battlefield.heroHealth);
   const arrowEdge = strokePaint(colors.border.ink, 9);
-  const arrowLine = strokePaint(colors.battlefield.health, 4);
+  const arrowLine = strokePaint(colors.battlefield.arrow, 4);
   const projectileEdge = fillPaint(colors.text.primary);
 
   const colorPaints = new Map<string, { fill: SkPaint; line: SkPaint }>();
@@ -248,13 +251,14 @@ export function createBattlePainter(art: BattleArt): BattlePainter {
       canvas.drawLine(x - dx, y - dy, x + dx, y + dy, arrowLine);
       return;
     }
+    const { fill } = getColorPaints(getTowerColor(towerDefinitionId));
+    if (GLOWING_SHOTS.has(towerDefinitionId)) {
+      fill.setAlphaf(GLOW.alpha);
+      canvas.drawCircle(x, y, GLOW.radius, fill);
+      fill.setAlphaf(1);
+    }
     canvas.drawCircle(x, y, PROJECTILE_RADIUS + 3, projectileEdge);
-    canvas.drawCircle(
-      x,
-      y,
-      PROJECTILE_RADIUS,
-      getColorPaints(getTowerColor(towerDefinitionId)).fill,
-    );
+    canvas.drawCircle(x, y, PROJECTILE_RADIUS, fill);
   };
 
   const drawEffect = (canvas: SkCanvas, effect: Effect) => {

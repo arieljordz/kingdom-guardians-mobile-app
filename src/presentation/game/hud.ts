@@ -57,6 +57,14 @@ export function isSameHud(a: HudState, b: HudState): boolean {
   );
 }
 
+/** What the current wave is doing, or null before the first one. */
+export function getWaveStatus(hud: HudState): string | null {
+  if (hud.waveStatus === 'waiting') return null;
+  if (hud.waveStatus === 'countdown') return `Next wave in ${hud.countdownSeconds}s`;
+  const { enemiesRemaining } = hud;
+  return enemiesRemaining === 1 ? '1 enemy left' : `${enemiesRemaining} enemies left`;
+}
+
 /** Label for the start-wave button, or null when no wave can be started. */
 export function getStartWaveLabel(hud: HudState): string | null {
   if (hud.isPaused) return null;

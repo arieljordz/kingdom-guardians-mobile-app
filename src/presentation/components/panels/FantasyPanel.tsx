@@ -1,22 +1,22 @@
 import type { ReactNode } from 'react';
 import { Image, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { borderWidth, colors, radius, shadows, spacing, woodTexture } from '@/presentation/theme';
+import { borderWidth, colors, radius, shadows, spacing, stoneTexture } from '@/presentation/theme';
 
 interface FantasyPanelProps {
   children: ReactNode;
-  /** `parchment` is for things to read, `forest` for controls. */
-  tone?: 'forest' | 'parchment';
+  /** `parchment` is for things to read, `stone` for controls. */
+  tone?: 'stone' | 'parchment';
   /** A thin frame, for the battle controls. */
   isCompact?: boolean;
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
 }
 
-/** A wooden frame with a gold inlay around the content. */
+/** A stone frame with a bronze inlay around the content. */
 export function FantasyPanel({
   children,
-  tone = 'forest',
+  tone = 'stone',
   isCompact = false,
   style,
   contentStyle,
@@ -24,7 +24,7 @@ export function FantasyPanel({
   return (
     <View style={[styles.frame, isCompact && styles.compactFrame, style]}>
       <View style={styles.texture}>
-        <Image accessible={false} source={woodTexture} resizeMode="repeat" style={styles.wood} />
+        <Image accessible={false} source={stoneTexture} resizeMode="repeat" style={styles.stone} />
       </View>
       <View
         style={[
@@ -56,12 +56,12 @@ const styles = StyleSheet.create({
     borderRadius: radius.lg,
     borderWidth: borderWidth.regular,
     borderColor: colors.border.ink,
-    backgroundColor: colors.background.wood,
+    backgroundColor: colors.background.frame,
     boxShadow: shadows.panel,
   },
   compactFrame: { padding: spacing.xs, borderRadius: radius.md, boxShadow: undefined },
   texture: { ...StyleSheet.absoluteFill, borderRadius: radius.md, overflow: 'hidden' },
-  wood: { width: '100%', height: '100%' },
+  stone: { width: '100%', height: '100%' },
   content: {
     flexShrink: 1,
     padding: spacing.lg,

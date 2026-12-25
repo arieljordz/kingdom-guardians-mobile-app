@@ -5,7 +5,7 @@ import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { eraseSaveData, startApp } from '@/application/startApp';
-import { backgrounds, colors, crest, enter, exit, fontFiles, spacing } from '@/presentation/theme';
+import { backgrounds, colors, emblem, enter, exit, fontFiles, spacing } from '@/presentation/theme';
 
 import { PrimaryButton } from './buttons/PrimaryButton';
 import { SecondaryButton } from './buttons/SecondaryButton';
@@ -64,7 +64,7 @@ export function StartupGate({ children }: { children: ReactNode }) {
             <StartupProblem onRetry={retry} onErase={eraseAndRetry} />
           ) : (
             <Animated.View entering={enter.slowFade} style={styles.center}>
-              <Image accessible={false} source={crest} style={styles.crest} />
+              <Image accessible={false} source={emblem} style={styles.emblem} />
               {areFontsLoaded && (
                 <GameText isOnArt variant="gameTitle" tone="gold" align="center">
                   Kingdom Guardians
@@ -118,7 +118,7 @@ const styles = StyleSheet.create({
   background: { position: 'absolute', width: '100%', height: '100%', resizeMode: 'cover' },
   dim: { ...StyleSheet.absoluteFill, backgroundColor: colors.background.veil },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  crest: { width: 130, height: 130 },
+  emblem: { width: 190, height: 130 },
   problem: { maxWidth: 480, margin: spacing.lg },
   problemContent: { gap: spacing.md },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },

@@ -8,10 +8,12 @@ import { spacing } from '@/presentation/theme';
 interface TipBannerProps {
   tip: string;
   isUrgent: boolean;
+  /** Fewer lines where a build pad could be below. */
+  maxLines: number;
 }
 
 /** Advice that stays until it no longer applies. Only for space that no build pad can use. */
-export function TipBanner({ tip, isUrgent }: TipBannerProps) {
+export function TipBanner({ tip, isUrgent, maxLines }: TipBannerProps) {
   return (
     <View
       accessibilityLiveRegion={isUrgent ? 'assertive' : 'polite'}
@@ -19,8 +21,8 @@ export function TipBanner({ tip, isUrgent }: TipBannerProps) {
       style={styles.root}
     >
       <TooltipPanel isUrgent={isUrgent} style={styles.plate}>
-        {isUrgent && <Icon name="warning" />}
-        <GameText isHud variant="small" tone="primary" style={styles.text}>
+        {isUrgent && <Icon name="warning" size={16} />}
+        <GameText isHud variant="small" tone="primary" numberOfLines={maxLines} style={styles.text}>
           {tip}
         </GameText>
       </TooltipPanel>
@@ -30,6 +32,6 @@ export function TipBanner({ tip, isUrgent }: TipBannerProps) {
 
 const styles = StyleSheet.create({
   root: { flexShrink: 1 },
-  plate: { gap: spacing.xs, paddingVertical: 3, paddingHorizontal: spacing.sm },
-  text: { flexShrink: 1 },
+  plate: { gap: spacing.xs, paddingVertical: 2, paddingHorizontal: spacing.sm },
+  text: { flexShrink: 1, lineHeight: 13 },
 });

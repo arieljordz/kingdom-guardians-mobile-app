@@ -1,9 +1,8 @@
 import { memo } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { TowerDefinition } from '@/content/schemas/tower';
 import { TowerCard } from '@/presentation/components/cards/TowerCard';
-import { FantasyPanel } from '@/presentation/components/panels/FantasyPanel';
 import { spacing } from '@/presentation/theme';
 
 import type { ControlSize } from './battleLayout';
@@ -28,7 +27,7 @@ export const TowerBuildBar = memo(function TowerBuildBar({
   onChoose,
 }: TowerBuildBarProps) {
   return (
-    <FantasyPanel isCompact contentStyle={styles.cards}>
+    <View pointerEvents="box-none" style={styles.cards}>
       {getBuildOptions(towers, gold).map(({ tower, cost, missingGold }) => (
         <TowerCard
           key={tower.id}
@@ -43,10 +42,10 @@ export const TowerBuildBar = memo(function TowerBuildBar({
           onPress={() => onChoose(tower.id)}
         />
       ))}
-    </FantasyPanel>
+    </View>
   );
 });
 
 const styles = StyleSheet.create({
-  cards: { flexDirection: 'row', gap: spacing.xs, padding: 2 },
+  cards: { flexDirection: 'row', gap: spacing.xs },
 });

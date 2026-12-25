@@ -5,7 +5,7 @@ Status: **closed on 2026-12-25** after the owner tested the game on their phone 
 
 ### 1. Automated checks
 
-228 tests pass, along with typecheck, lint and formatting. Besides the rules in the testing strategy, they cover:
+230 tests pass, along with typecheck, lint and formatting. Besides the rules in the testing strategy, they cover:
 
 - **Random play:** 30 games (6 per level) with random commands, uneven frames and app interruptions. Each ended exactly once, with no invalid gold, lives, health or positions.
 - **Frame rate:** the same battle gives the same result at 30, 60 and 120 fps at 1x, and at 20 and 60 fps at 2x.
@@ -53,10 +53,12 @@ Every level is lost with no towers. The owner's phone test did not report any ba
 
 ### 5. Interface redesign
 
-The redesign was checked on 2026-12-25 in a browser preview that ran the real app with temporary storage in place of SQLite.
+The interface, including the 3D-look art and the slate and bronze HUD from `docs/references/`, was checked on 2026-12-25 in a browser preview that ran the real app with temporary storage in place of SQLite.
 
-- **Screens:** every screen, both results screens, the boss attack, and the pause, restart and delete-progress dialogs.
-- **Sizes:** battles at 568x320, 640x360, 800x360 and 1024x768. Menus at 800x360 only.
+- **Screens, new art and HUD:** all five battle maps, the boss attack, the defeat screen, main menu, world and level selection, briefing and settings.
+- **Controls, by tapping:** build, upgrade, targeting, sell, move the hero and use Shield Wall.
+- **Seen only before the new art and HUD:** the victory screen, credits, and the pause, restart and delete-progress dialogs.
+- **Sizes:** each battle map at one or two of 568x320, 640x360, 800x360 and 1024x768. Menus at 800x360, settings at 640x360.
 - **Not covered:** nothing in section 4. A browser cannot show native text rendering, touch comfort, frame times, sound or vibration, so the phone test from Phase 6 does not count for the new interface.
 
 ### 6. Release gate

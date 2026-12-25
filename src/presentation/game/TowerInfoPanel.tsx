@@ -24,6 +24,11 @@ const POLICY_LABELS: Record<TargetingPolicy, string> = {
   closest: 'Closest',
 };
 
+/** The buttons and the portrait are taller than the counters between them. */
+const PAUSE_CLEARANCE = 14;
+/** Only the start button has to stay free below the panel, not the enemy preview above it. */
+const START_BUTTON_SHARE = 0.7;
+
 interface TowerInfoPanelProps {
   definition: TowerDefinition;
   tower: TowerSnapshot;
@@ -55,11 +60,14 @@ export function TowerInfoPanel({
     upgradeDetail = missingGold > 0 ? `Need ${missingGold} more` : `${upgrade.cost} gold`;
 
   // The status, pause and speed controls stay visible and usable.
-  const isStacked = layout.mode === 'corners';
+  // On small phones the panel needs the height of the build bar as well.
   const place = {
-    top: isStacked ? spacing.xs : HUD.band * layout.hudScale,
-    bottom: HUD.bar * layout.hudScale,
-    [side]: isStacked ? HUD.corner : spacing.xs,
+    top: layout.topHeight + PAUSE_CLEARANCE,
+    bottom:
+      layout.controlSize === 'compact'
+        ? spacing.xs
+        : HUD.bar * layout.hudScale * START_BUTTON_SHARE,
+    [side]: spacing.xs,
   };
 
   return (

@@ -4,7 +4,19 @@ import { MAP_HEIGHT, MAP_WIDTH, normalizedToMap } from '@/engine/math/viewport';
 
 import { getRoadPoints, layoutEntrances, layoutPads, ROAD_WIDTH } from './battlefieldLayout';
 
-export type DecorationKind = 'tree' | 'pine' | 'bush' | 'rock' | 'mushrooms' | 'flowers' | 'tuft';
+export type DecorationKind =
+  | 'tree'
+  | 'pine'
+  | 'bush'
+  | 'rock'
+  | 'cliff'
+  | 'mushrooms'
+  | 'flowers'
+  | 'tuft'
+  | 'house'
+  | 'banner'
+  | 'fence'
+  | 'cart';
 
 export interface Decoration {
   readonly kind: DecorationKind;
@@ -15,22 +27,28 @@ export interface Decoration {
 
 /** Height of each decoration above the ground, as a share of its width. */
 const TALLNESS: Record<DecorationKind, number> = {
-  tree: 0.92,
-  pine: 0.92,
-  bush: 0.7,
-  rock: 0.7,
-  mushrooms: 0.7,
-  flowers: 0.6,
+  tree: 0.88,
+  pine: 1.11,
+  bush: 0.6,
+  rock: 0.55,
+  cliff: 0.6,
+  mushrooms: 0.6,
+  flowers: 0.45,
   tuft: 0.5,
+  house: 0.8,
+  banner: 1.05,
+  fence: 0.35,
+  cart: 0.5,
 };
 
 const CELL = 92;
 /** Scenery continues past the map to fill screens of any shape. */
 const OVERFLOW = { x: 900, y: 560 };
 const ROAD_GAP = ROAD_WIDTH / 2 + 14;
+const ROADSIDE = { spacing: 34, offset: ROAD_WIDTH / 2 + 5 };
 /** Free space around a pad, including the tower above it. */
-const PAD_ZONE = { side: 62, above: 150, below: 58 };
-const ENTRANCE_ZONE = { side: 120, above: 150, below: 80 };
+const PAD_ZONE = { side: 66, above: 150, below: 58 };
+const ENTRANCE_ZONE = { side: 116, above: 170, below: 70 };
 const HERO_ZONE = { side: 50, above: 80, below: 30 };
 
 /** Repeatable random numbers from 0 to 1, so a level always looks the same. */
@@ -55,17 +73,23 @@ function distanceToSegment(point: Vec2, a: Vec2, b: Vec2): number {
 
 function chooseKind(roll: number, isOutside: boolean): [DecorationKind, number] | null {
   if (isOutside) {
-    if (roll < 0.5) return ['pine', 150];
-    if (roll < 0.88) return ['tree', 158];
-    return roll < 0.95 ? ['bush', 84] : null;
+    if (roll < 0.46) return ['pine', 136];
+    if (roll < 0.72) return ['tree', 172];
+    if (roll < 0.86) return ['cliff', 190];
+    if (roll < 0.875) return ['house', 190];
+    return roll < 0.96 ? ['bush', 96] : null;
   }
-  if (roll < 0.1) return ['tree', 140];
-  if (roll < 0.2) return ['pine', 132];
-  if (roll < 0.28) return ['bush', 74];
-  if (roll < 0.33) return ['rock', 64];
-  if (roll < 0.37) return ['mushrooms', 46];
-  if (roll < 0.47) return ['flowers', 48];
-  return roll < 0.75 ? ['tuft', 46] : null;
+  if (roll < 0.06) return ['tree', 150];
+  if (roll < 0.14) return ['pine', 118];
+  if (roll < 0.17) return ['cliff', 130];
+  if (roll < 0.24) return ['bush', 80];
+  if (roll < 0.29) return ['rock', 72];
+  if (roll < 0.32) return ['banner', 84];
+  if (roll < 0.34) return ['cart', 110];
+  if (roll < 0.36) return ['fence', 104];
+  if (roll < 0.4) return ['mushrooms', 52];
+  if (roll < 0.56) return ['flowers', 66];
+  return roll < 0.8 ? ['tuft', 48] : null;
 }
 
 /**
@@ -81,26 +105,30 @@ export function scatterDecorations(level: LevelDefinition): Decoration[] {
     { position: normalizedToMap(level.hero.startPosition), ...HERO_ZONE },
   ];
 
-  const isFree = ({ kind, position, width }: Decoration) => {
-    const height = width * TALLNESS[kind];
-    const half = width / 2;
-    const overlapsZone = zones.some(
+  const overlapsZone = ({ kind, position, width }: Decoration) =>
+    zones.some(
       (zone) =>
-        Math.abs(position.x - zone.position.x) < half + zone.side &&
-        position.y - height < zone.position.y + zone.below &&
+        Math.abs(position.x - zone.position.x) < width / 2 + zone.side &&
+        position.y - width * TALLNESS[kind] < zone.position.y + zone.below &&
         position.y > zone.position.y - zone.above,
     );
-    if (overlapsZone) return false;
+  const getRoadDistance = (point: Vec2) =>
+    Math.min(
+      ...roads.flatMap((corners) =>
+        corners.slice(1).map((corner, index) => distanceToSegment(point, corners[index]!, corner)),
+      ),
+    );
+
+  const isFree = (decoration: Decoration) => {
+    if (overlapsZone(decoration)) return false;
+    const { kind, position, width } = decoration;
+    const height = width * TALLNESS[kind];
+    const half = width / 2;
     // The outline is close to an ellipse, so a few points along the middle are enough.
     return [0, 0.5, 1].every((share) => {
       const point = { x: position.x, y: position.y - height * share };
       const reach = ROAD_GAP + half * (share === 1 ? 0.3 : 0.75);
-      return roads.every((corners) =>
-        corners.every((corner, index) => {
-          const next = corners[index + 1];
-          return !next || distanceToSegment(point, corner, next) >= reach;
-        }),
-      );
+      return getRoadDistance(point) >= reach;
     });
   };
 
@@ -118,6 +146,26 @@ export function scatterDecorations(level: LevelDefinition): Decoration[] {
       if (!choice) continue;
       const decoration = { kind: choice[0], position, width: choice[1] * size };
       if (isFree(decoration)) decorations.push(decoration);
+    }
+  }
+  // Stones and grass along the edges make the road look worn into the ground.
+  for (const corners of roads) {
+    for (const [index, end] of corners.slice(1).entries()) {
+      const start = corners[index]!;
+      const length = Math.hypot(end.x - start.x, end.y - start.y);
+      const [dx, dy] = [(end.x - start.x) / length, (end.y - start.y) / length];
+      for (let along = 0; along < length; along += ROADSIDE.spacing) {
+        const side = random() < 0.5 ? -1 : 1;
+        const offset = side * (ROADSIDE.offset + random() * 12);
+        const position = {
+          x: start.x + dx * along - dy * offset,
+          y: start.y + dy * along + dx * offset,
+        };
+        const kind = random() < 0.6 ? 'rock' : 'tuft';
+        const decoration: Decoration = { kind, position, width: 22 + random() * 18 };
+        const isClear = getRoadDistance(position) >= ROADSIDE.offset - 1;
+        if (isClear && !overlapsZone(decoration)) decorations.push(decoration);
+      }
     }
   }
   // Nearer things are drawn over the ones behind them.

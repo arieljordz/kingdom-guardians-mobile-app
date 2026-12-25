@@ -11,21 +11,22 @@ import { MIN_TOUCH_SIZE } from '@/presentation/theme/dimensions';
 
 /** Sizes in logical map units. */
 export const ROAD_WIDTH = 70;
-export const PAD_SIZE = 84;
-export const TOWER_RADIUS = 46;
+const ROAD_CORNER_RADIUS = 64;
+export const PAD_SIZE = 96;
+export const TOWER_RADIUS = 56;
 /** How far above its pad the middle of a tower is drawn. */
 export const TOWER_BODY_OFFSET = 62;
 
 /** Picture width in map units. Bigger threats look bigger. */
 const ENEMY_WIDTHS: Record<string, number> = {
-  goblin: 92,
-  skeleton: 92,
-  orc: 116,
-  troll: 146,
-  'flying-monster': 116,
-  'forest-guardian': 220,
+  goblin: 108,
+  skeleton: 108,
+  orc: 132,
+  troll: 164,
+  'flying-monster': 132,
+  'forest-guardian': 236,
 };
-const DEFAULT_ENEMY_WIDTH = 100;
+const DEFAULT_ENEMY_WIDTH = 112;
 /** Where a unit's feet are, as a share of its picture's height. */
 export const UNIT_ANCHOR_Y = 0.78;
 
@@ -65,14 +66,29 @@ function moveOutward({ x, y }: Vec2, distance: number): Vec2 {
   return { x, y };
 }
 
-/** Builds an SVG path string for each ground route, in map units. */
+/** The point `distance` units from one point towards another, but at most halfway. */
+function moveTowards(from: Vec2, to: Vec2, distance: number): Vec2 {
+  const length = Math.hypot(to.x - from.x, to.y - from.y);
+  const share = Math.min(distance / length, 0.5);
+  return { x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share };
+}
+
+/**
+ * Builds an SVG path string for each ground route, in map units. Corners are rounded,
+ * but the sharp turn that enemies take stays on the road.
+ */
 export function layoutRoads(level: LevelDefinition): string[] {
   return getRoadPoints(level).map((points) =>
     points
       .map((point, index) => {
-        const isEnd = index === 0 || index === points.length - 1;
-        const { x, y } = isEnd ? moveOutward(point, -ENTRANCE_INSET) : point;
-        return `${index === 0 ? 'M' : 'L'} ${x} ${y}`;
+        const [previous, next] = [points[index - 1], points[index + 1]];
+        if (!previous || !next) {
+          const { x, y } = moveOutward(point, -ENTRANCE_INSET);
+          return `${previous ? 'L' : 'M'} ${x} ${y}`;
+        }
+        const start = moveTowards(point, previous, ROAD_CORNER_RADIUS);
+        const end = moveTowards(point, next, ROAD_CORNER_RADIUS);
+        return `L ${start.x} ${start.y} Q ${point.x} ${point.y} ${end.x} ${end.y}`;
       })
       .join(' '),
   );

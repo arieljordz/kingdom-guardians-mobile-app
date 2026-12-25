@@ -1,16 +1,11 @@
 const { INK } = require('./kit');
 
-/** Icons fill a 96 x 96 grid and stay readable at 20 points. */
+/** The plain signs. Icons of real things are 3D models in models/icons.js. */
 const GRID = { width: 96, height: 96 };
 const GOLD = { colors: ['#FBE7A6', '#C08A2B'], from: [0, 8], to: [0, 88] };
 const STEEL = { colors: ['#F2F5F8', '#8794A3'], from: [16, 8], to: [80, 88] };
-const RED = { colors: ['#E0675D', '#8E2F2A'], from: [0, 12], to: [0, 86] };
 const PARCHMENT = '#F6EBCF';
 const STAR = 'M 48 8 L 60 35 L 89 38 L 67 58 L 74 87 L 48 72 L 22 87 L 29 58 L 7 38 L 36 35 Z';
-const HEART =
-  'M 48 86 C 10 58 6 40 10 26 C 16 8 40 8 48 26 C 56 8 80 8 86 26 C 90 40 86 58 48 86 Z';
-const SHIELD =
-  'M 48 8 C 60 16 72 18 86 18 V 46 C 86 68 68 82 48 90 C 28 82 10 68 10 46 V 18 C 24 18 36 16 48 8 Z';
 
 /** A thick symbol with a dark edge, used for plain controls. */
 function drawGlyph(pen, svg, width = 11, color = PARCHMENT) {
@@ -23,30 +18,6 @@ function drawSpeaker(pen) {
 }
 
 const ICONS = {
-  gold(pen) {
-    pen.ball(48, 48, 36, GOLD, 6);
-    pen.oval(48, 48, 26, 26, '#B07A20');
-    pen.oval(48, 49, 23, 23, '#EBC765');
-    pen.fill('M 32 38 L 40 46 L 48 32 L 56 46 L 64 38 L 61 62 H 35 Z', '#8A5B12');
-  },
-  lives(pen) {
-    pen.shape(HEART, RED, 6);
-    pen.oval(28, 32, 9, 7, '#FFC9C2', { alpha: 0.85 });
-  },
-  wave(pen) {
-    drawGlyph(pen, 'M 24 12 V 86', 7, '#B07D49');
-    pen.shape('M 28 14 C 44 4 58 26 82 14 V 52 C 58 64 44 42 28 52 Z', RED, 5);
-  },
-  enemies(pen) {
-    pen.shape(
-      'M 48 10 C 84 10 90 44 78 60 L 70 64 V 84 H 26 V 64 L 18 60 C 6 44 12 10 48 10 Z',
-      '#F1EAD6',
-      5,
-    );
-    pen.oval(34, 46, 10, 11, INK);
-    pen.oval(62, 46, 10, 11, INK);
-    pen.line('M 38 74 V 84 M 48 74 V 84 M 58 74 V 84', INK, 4);
-  },
   pause(pen) {
     drawGlyph(pen, 'M 32 22 V 74 M 64 22 V 74', 15);
   },
@@ -65,38 +36,10 @@ const ICONS = {
     pen.oval(48, 48, 26, 26, '#D8D2C0');
     pen.oval(48, 48, 12, 12, INK);
   },
-  star(pen) {
-    pen.shape(STAR, GOLD, 5);
-    pen.fill('M 48 14 L 57 38 L 48 70 L 27 84 L 33 57 L 14 41 L 38 38 Z', '#FFF3C4', {
-      alpha: 0.45,
-    });
-  },
   'star-empty'(pen) {
     pen.line(STAR, INK, 12);
     pen.fill(STAR, '#3B3A33');
     pen.line(STAR, '#8D8674', 4);
-  },
-  lock(pen) {
-    pen.line('M 30 46 V 32 C 30 8 66 8 66 32 V 46', INK, 20);
-    pen.line('M 30 46 V 32 C 30 8 66 8 66 32 V 46', '#B9C0C8', 10);
-    pen.shape('M 16 44 H 80 V 86 H 16 Z', GOLD, 5);
-    pen.oval(48, 60, 7, 7, INK);
-    pen.line('M 48 62 V 74', INK, 7);
-  },
-  'shield-wall'(pen) {
-    pen.at(-1, 20, 0.58, () => pen.shape(SHIELD, STEEL, 7));
-    pen.at(41, 20, 0.58, () => pen.shape(SHIELD, STEEL, 6));
-    pen.at(12, 10, 0.75, () => {
-      pen.shape(SHIELD, '#D9A945', 6);
-      pen.at(48, 48, 0.76, () => pen.at(-48, -48, 1, () => pen.fill(SHIELD, '#2F5DA8')));
-      pen.line('M 48 28 V 68 M 30 44 H 66', PARCHMENT, 9);
-    });
-  },
-  rally(pen) {
-    pen.shape('M 10 40 L 62 12 V 72 L 10 56 Z', GOLD, 5);
-    pen.shape('M 60 10 C 74 18 74 66 60 74 Z', '#A06C1E', 4);
-    pen.shape('M 22 58 L 40 62 L 42 84 H 28 Z', '#873E39', 4);
-    drawGlyph(pen, 'M 78 26 L 88 18 M 80 42 H 91 M 78 58 L 88 66', 5, '#FFE08A');
   },
   upgrade(pen) {
     pen.shape(
@@ -187,11 +130,6 @@ const ICONS = {
     );
     pen.line('M 48 36 V 58', INK, 10);
     pen.oval(48, 72, 6, 6, INK);
-  },
-  crown(pen) {
-    pen.shape('M 10 26 L 30 48 L 48 14 L 66 48 L 86 26 L 78 80 H 18 Z', GOLD, 5);
-    pen.line('M 22 68 H 74', '#873E39', 8);
-    pen.oval(48, 50, 6, 7, '#873E39');
   },
 };
 

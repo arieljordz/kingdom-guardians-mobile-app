@@ -1,6 +1,11 @@
 import { getCatalog } from '@/content';
 import { mapToScreen, normalizedToMap } from '@/engine/math/viewport';
-import { getRoadPoints, layoutEntrances, ROAD_WIDTH } from '@/presentation/game/battlefieldLayout';
+import {
+  getRoadPoints,
+  layoutEntrances,
+  PAD_SIZE,
+  ROAD_WIDTH,
+} from '@/presentation/game/battlefieldLayout';
 import { createBattleLayout, getContentRows, HUD } from '@/presentation/game/battleLayout';
 import { scatterDecorations } from '@/presentation/game/terrain';
 
@@ -24,28 +29,25 @@ describe('battle layout', () => {
     const { screen, level } = entry;
     const { insets } = screen;
     const layout = createBattleLayout(screen, insets, getContentRows(level))!;
-    const { viewport, hudScale, mode } = layout;
-    const side = mode === 'corners' ? HUD.corner * hudScale : 0;
-    const top = insets.top + (mode === 'band' ? HUD.band * hudScale : 0);
+    const { viewport, hudScale, topHeight } = layout;
+    const top = insets.top + topHeight;
     const bottom = screen.height - insets.bottom - HUD.bar * hudScale;
-    const isBetweenSides = (x: number) =>
-      x > insets.left + side && x < screen.width - insets.right - side;
+    const isOnScreen = (x: number) => x > insets.left && x < screen.width - insets.right;
 
     for (const pad of level.buildPads) {
       const { x, y } = mapToScreen(viewport, normalizedToMap(pad.position));
-      expect(isBetweenSides(x)).toBe(true);
+      expect(isOnScreen(x)).toBe(true);
       expect(y).toBeGreaterThan(top);
       expect(y).toBeLessThan(bottom);
     }
     for (const { position } of layoutEntrances(level)) {
-      expect(isBetweenSides(mapToScreen(viewport, position).x)).toBe(true);
+      expect(isOnScreen(mapToScreen(viewport, position).x)).toBe(true);
     }
   });
 
-  it('chooses the arrangement and control size that fit the screen', () => {
+  it('chooses the control size that fits the screen', () => {
     const rows = getContentRows(levels[0]!);
     const layouts = screens.map((screen) => createBattleLayout(screen, screen.insets, rows)!);
-    expect(new Set(layouts.map(({ mode }) => mode))).toEqual(new Set(['band', 'corners']));
     expect(layouts.map(({ controlSize }) => controlSize)).toEqual([
       'compact',
       'compact',
@@ -54,6 +56,36 @@ describe('battle layout', () => {
       'large',
       'large',
     ]);
+  });
+
+  it('puts tips beside the map only when they cannot cover it', () => {
+    for (const { screen, level } of cases) {
+      const layout = createBattleLayout(screen, screen.insets, getContentRows(level))!;
+      if (layout.statusPlace === 'top') continue;
+      const right = screen.width - screen.insets.right - HUD.side * layout.hudScale;
+      for (const pad of level.buildPads) {
+        const { x } = mapToScreen(layout.viewport, normalizedToMap(pad.position));
+        expect(x + (PAD_SIZE / 2) * layout.viewport.scale).toBeLessThan(right);
+      }
+    }
+  });
+
+  it('leaves room between a build pad and the road', () => {
+    for (const level of levels) {
+      const corners = getRoadPoints(level);
+      for (const pad of level.buildPads) {
+        const { x, y } = normalizedToMap(pad.position);
+        const gaps = corners.flatMap((road) =>
+          road.slice(1).map((end, index) => {
+            const start = road[index]!;
+            const nearX = Math.min(Math.max(x, Math.min(start.x, end.x)), Math.max(start.x, end.x));
+            const nearY = Math.min(Math.max(y, Math.min(start.y, end.y)), Math.max(start.y, end.y));
+            return Math.hypot(x - nearX, y - nearY);
+          }),
+        );
+        expect(Math.min(...gaps)).toBeGreaterThan(ROAD_WIDTH / 2 + PAD_SIZE / 2);
+      }
+    }
   });
 
   it('has no layout before the screen is measured', () => {

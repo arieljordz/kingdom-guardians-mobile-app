@@ -1,5 +1,5 @@
-const { createRandom } = require('./kit');
-const { drawPine, drawTree } = require('./scenery');
+const { CASTLE } = require('./models/scenery');
+const { createRandom } = require('./random');
 
 const WIDTH = 1600;
 const HEIGHT = 900;
@@ -64,65 +64,121 @@ function drawCastle(pen, { wall, shade, roof, light }) {
   for (const x of [-150, -90, 80, 130]) pen.fill(`M ${x} -78 h 12 v 24 h -12 Z`, light);
 }
 
-function drawMainMenu(pen) {
-  const random = createRandom(11);
-  pen.fill(FULL, sky('#2C5566', '#7FA08A', '#F2C877', '#F6DDA4'));
-  pen.oval(1120, 470, 420, 420, '#FFE9B0', { alpha: 0.75, blur: 90 });
-  pen.oval(1120, 470, 80, 80, '#FFF6DA', { blur: 6 });
-  for (const [x, y, size] of [
-    [300, 170, 130],
-    [640, 110, 90],
-    [1380, 190, 120],
-  ]) {
-    pen.oval(x, y, size * 1.5, size * 0.16, '#FFF1CC', { alpha: 0.5, blur: 9 });
-    pen.oval(x + size * 0.5, y - 18, size * 0.8, size * 0.14, '#FFF1CC', { alpha: 0.5, blur: 9 });
-  }
-  pen.fill(createRidge(random, 560, 220, 240), '#7E9C90');
-  pen.fill(createRidge(random, 610, 150, 190), '#5D8074');
-  pen.fill(
-    'M 700 720 C 860 560 980 540 1130 540 C 1290 540 1440 590 1640 720 V 920 H 700 Z',
-    '#48705A',
-  );
-  pen.at(1130, 560, 1, () =>
-    drawCastle(pen, { wall: '#D9CBA9', shade: '#9C8E78', roof: '#3A5F93', light: '#FFD36B' }),
-  );
-  pen.fill(createRidge(random, 690, 70, 260, true), '#3F6A4C');
-  drawPineRow(pen, random, 720, 110, '#35604A');
-  pen.fill(createRidge(random, 830, 50, 320, true), '#2E5238');
-  pen.fill(
-    'M 1100 560 C 1150 620 980 650 1010 710 C 1040 770 860 800 800 920 H 1130 C 1130 830 1220 780 1140 710 C 1080 660 1200 620 1160 560 Z',
-    { colors: ['#E3C893', '#B08B55'], from: [0, 560], to: [0, 900] },
-  );
-  for (const [x, y, scale, isPine] of [
-    [30, 560, 1.9, true],
-    [230, 640, 1.5, false],
-    [430, 690, 1.2, true],
-    [1390, 610, 1.5, true],
-    [1530, 540, 1.9, false],
-    [1260, 710, 1, false],
-    [640, 730, 1, false],
-  ]) {
-    pen.at(x - 100 * scale, y, scale, () => (isPine ? drawPine(pen) : drawTree(pen)));
-  }
-  pen.fill(FULL, { colors: ['#14251C00', '#14251CB0'], from: [0, 520], to: [0, HEIGHT] });
+/** Stands a rendered model on x, y. `size` is its width. */
+function place(pen, art, id, x, y, size, options) {
+  pen.picture(art[id], x - size / 2, y - size * STANDING[id], size, options);
 }
 
-function drawForest(pen) {
-  const random = createRandom(21);
-  pen.fill(FULL, sky('#3E6F5C', '#8DB57C', '#DDE2A2'));
-  pen.oval(800, 420, 460, 340, '#FFF6C4', { alpha: 0.6, blur: 80 });
-  drawPineRow(pen, random, 560, 330, '#7BA57F');
-  drawPineRow(pen, random, 650, 280, '#4F8262');
-  pen.fill('M 0 660 C 400 600 1200 600 1600 660 V 920 H 0 Z', '#5E8C4A');
-  pen.fill('M 760 620 C 860 680 560 740 640 920 H 1080 C 900 780 1010 690 850 620 Z', '#D2B07A');
-  for (const [x, y, scale, isPine] of [
-    [150, 300, 2.8, false],
-    [420, 440, 1.9, true],
-    [1230, 420, 2, true],
-    [1480, 290, 2.9, false],
-  ]) {
-    pen.at(x - 100 * scale, y, scale, () => (isPine ? drawPine(pen) : drawTree(pen)));
+/** How far down each picture its model touches the ground, as a share of its width. */
+const STANDING = {
+  tree: 0.88,
+  pine: 1.11,
+  bush: 0.64,
+  rock: 0.64,
+  cliff: 0.64,
+  flowers: 0.52,
+  house: 0.77,
+  banner: 1.08,
+  fence: 0.4,
+  mushrooms: 0.64,
+};
+
+/** Plants in rows, the nearest last. */
+function plant(pen, art, random, items) {
+  for (const [id, x, y, size] of items.sort((a, b) => a[2] - b[2])) {
+    place(pen, art, id, x, y, size, { flip: random() > 0.5 });
   }
+}
+
+function drawMainMenu(pen, art) {
+  const random = createRandom(11);
+  pen.fill(FULL, sky('#2F6FA8', '#6FA9CF', '#F2D9A8', '#F9E6BC'));
+  pen.oval(1180, 430, 460, 400, '#FFE9B0', { alpha: 0.8, blur: 90 });
+  for (const [x, y, size] of [
+    [300, 150, 150],
+    [700, 90, 110],
+    [1420, 130, 140],
+    [980, 210, 90],
+  ]) {
+    for (let puff = 0; puff < 7; puff++) {
+      const [dx, dy] = [(random() - 0.5) * size * 2.2, (random() - 0.5) * size * 0.35];
+      pen.oval(x + dx, y + dy, size * 0.5, size * 0.24, '#FFFFFF', { alpha: 0.5, blur: 14 });
+    }
+  }
+  pen.fill(createRidge(random, 560, 260, 260), {
+    colors: ['#8FB3C9', '#B9D0CF'],
+    from: [0, 300],
+    to: [0, 600],
+  });
+  pen.fill(createRidge(random, 610, 170, 200), {
+    colors: ['#6C97A0', '#9DBFA8'],
+    from: [0, 440],
+    to: [0, 640],
+  });
+  drawPineRow(pen, random, 640, 90, '#5E8F78');
+  pen.fill(createRidge(random, 650, 60, 320, true), '#6A9A4C');
+  pen.picture(art.castle, 830, 150, 700);
+  const meadow = { colors: ['#7FAE46', '#4C7A2C', '#2F5420'], from: [0, 620], to: [0, 900] };
+  pen.fill(createRidge(random, 690, 40, 420, true), meadow);
+  const road =
+    'M 1160 640 C 1230 690 1010 700 1040 760 C 1070 820 860 840 790 930 H 1190 C 1190 860 1300 800 1230 740 C 1180 690 1270 680 1200 640 Z';
+  pen.fill(road, '#5F4A2A', { alpha: 0.6, blur: 7 });
+  pen.fill(road, { colors: ['#E3C28A', '#B0824F'], from: [0, 640], to: [0, 900] });
+  const items = [
+    ['pine', 40, 720, 210],
+    ['pine', 210, 690, 170],
+    ['tree', 330, 745, 220],
+    ['pine', 480, 705, 150],
+    ['tree', 640, 720, 170],
+    ['pine', 760, 690, 130],
+    ['house', 610, 800, 230],
+    ['cliff', 120, 850, 330],
+    ['pine', 1590, 700, 220],
+    ['tree', 1500, 760, 240],
+    ['cliff', 1430, 850, 260],
+    ['pine', 1600, 850, 260],
+    ['bush', 840, 800, 110],
+    ['bush', 1330, 800, 120],
+    ['banner', 990, 850, 120],
+    ['banner', 1290, 860, 130],
+    ['fence', 760, 860, 170],
+    ['flowers', 1120, 900, 0],
+    ['flowers', 480, 880, 130],
+    ['flowers', 1240, 890, 120],
+    ['rock', 700, 895, 90],
+    ['tree', -10, 900, 260],
+  ].filter(([, , , size]) => size > 0);
+  plant(pen, art, random, items);
+  pen.fill(FULL, { colors: ['#0C141400', '#0C1414A0'], from: [0, 600], to: [0, HEIGHT] });
+  // Calm and dark behind the title and the buttons.
+  pen.fill(FULL, { colors: ['#0C1420B8', '#0C142000'], from: [0, 0], to: [900, 0] });
+}
+
+function drawForest(pen, art) {
+  const random = createRandom(21);
+  pen.fill(FULL, sky('#4C93B8', '#A8CFA0', '#E9E6A8'));
+  pen.oval(800, 420, 460, 340, '#FFF6C4', { alpha: 0.7, blur: 80 });
+  drawPineRow(pen, random, 560, 330, '#8DB893');
+  drawPineRow(pen, random, 640, 260, '#5F9468');
+  pen.fill('M 0 640 C 400 580 1200 580 1600 640 V 920 H 0 Z', {
+    colors: ['#86B34C', '#4C7A2C'],
+    from: [0, 600],
+    to: [0, 900],
+  });
+  const road = 'M 760 610 C 860 680 560 740 640 920 H 1080 C 900 780 1010 690 850 610 Z';
+  pen.fill(road, '#5F4A2A', { alpha: 0.6, blur: 9 });
+  pen.fill(road, { colors: ['#E6C78F', '#B48751'], from: [0, 610], to: [0, 900] });
+  plant(pen, art, random, [
+    ['pine', 260, 690, 380],
+    ['pine', 560, 650, 240],
+    ['tree', 90, 850, 560],
+    ['pine', 1060, 650, 260],
+    ['pine', 1330, 700, 380],
+    ['tree', 1510, 870, 560],
+    ['bush', 470, 800, 200],
+    ['cliff', 1180, 850, 330],
+    ['mushrooms', 420, 890, 150],
+  ]);
 }
 
 function drawDesert(pen) {
@@ -204,41 +260,52 @@ function drawVolcano(pen) {
 }
 
 /** Seen from above, with a clear middle for the level markers. */
-function drawCampaignMap(pen) {
+function drawCampaignMap(pen, art) {
   const random = createRandom(61);
-  pen.fill(FULL, { colors: ['#6E9A55', '#4B7842'], center: [800, 450], radius: 950 });
-  for (let patch = 0; patch < 36; patch++) {
-    const color = random() > 0.5 ? '#7DAA5F' : '#467340';
-    pen.oval(random() * WIDTH, random() * HEIGHT, 60 + random() * 90, 26 + random() * 34, color, {
-      alpha: 0.35,
-      blur: 12,
+  for (let y = 0; y < HEIGHT; y += 400) {
+    for (let x = 0; x < WIDTH; x += 400) pen.picture(art.grass, x, y, 400.5);
+  }
+  for (let patch = 0; patch < 30; patch++) {
+    const color = random() > 0.5 ? '#A5C95A' : '#2F5420';
+    pen.oval(random() * WIDTH, random() * HEIGHT, 90 + random() * 110, 40 + random() * 40, color, {
+      alpha: 0.22,
+      blur: 26,
     });
   }
   const river = 'M 1010 -20 C 960 160 1120 260 1050 430 C 990 580 1130 700 1080 920';
-  pen.line(river, '#3E6B4A', 78);
-  pen.line(river, '#5F95B0', 60);
-  pen.line(river, '#8FC1D6', 12, { alpha: 0.6 });
-  const trees = [];
-  for (let attempt = 0; attempt < 700; attempt++) {
+  pen.line(river, '#24401C', 96, { alpha: 0.5, blur: 9 });
+  pen.line(river, '#A98B5C', 82);
+  pen.line(river, '#1F6E9E', 64);
+  pen.line(river, '#3FA3CC', 44, { blur: 7 });
+  pen.line(river, '#BFEAF6', 6, { alpha: 0.55, blur: 2 });
+  const items = [];
+  for (let attempt = 0; attempt < 900; attempt++) {
     const x = random() * 1700 - 50;
-    const y = random() * 960 - 60;
-    const isEdge = x < 90 || x > 1510 || y < 90 || y > 770;
-    if (isEdge && trees.every((tree) => Math.hypot(tree.x - x, tree.y - y) > 62))
-      trees.push({ x, y });
+    const y = random() * 1000 - 10;
+    const isEdge = x < 90 || x > 1510 || y < 110 || y > 860;
+    if (!isEdge || Math.abs(x - 1050) < 90) continue;
+    if (!items.every((item) => Math.hypot(item[1] - x, item[2] - y) > 66)) continue;
+    const roll = random();
+    if (roll < 0.55) items.push(['pine', x, y, 130 + random() * 40]);
+    else if (roll < 0.86) items.push(['tree', x, y, 160 + random() * 40]);
+    else items.push(['cliff', x, y, 170]);
   }
-  trees.sort((a, b) => a.y - b.y);
-  trees.forEach(({ x, y }, index) =>
-    pen.at(x - 80, y - 80, 0.8, () => (index % 3 === 0 ? drawTree(pen) : drawPine(pen))),
-  );
+  items.push(['cliff', 960, 250, 90], ['bush', 1130, 640, 90], ['flowers', 980, 700, 90]);
+  plant(pen, art, random, items);
 }
 
-module.exports = function saveBackgrounds({ save }) {
+module.exports = function saveBackgrounds({ save, loadPicture, renderPicture }) {
+  const art = Object.fromEntries(
+    Object.keys(STANDING).map((id) => [id, loadPicture(`scenery/${id}.png`)]),
+  );
+  art.grass = loadPicture('scenery/ground/grass.jpg');
+  art.castle = renderPicture(CASTLE);
   const page = { width: WIDTH, height: HEIGHT };
   const card = { ...page, pixelWidth: 640 };
-  save('backgrounds/main-menu/castle.png', page, drawMainMenu);
-  save('backgrounds/enchanted-forest/map.png', page, drawCampaignMap);
-  save('backgrounds/enchanted-forest/card.png', card, drawForest);
-  save('backgrounds/desert-kingdom/card.png', card, drawDesert);
-  save('backgrounds/frozen-mountains/card.png', card, drawMountains);
-  save('backgrounds/volcanic-fortress/card.png', card, drawVolcano);
+  save('backgrounds/main-menu/castle.jpg', page, (pen) => drawMainMenu(pen, art));
+  save('backgrounds/enchanted-forest/map.jpg', page, (pen) => drawCampaignMap(pen, art));
+  save('backgrounds/enchanted-forest/card.jpg', card, (pen) => drawForest(pen, art));
+  save('backgrounds/desert-kingdom/card.jpg', card, drawDesert);
+  save('backgrounds/frozen-mountains/card.jpg', card, drawMountains);
+  save('backgrounds/volcanic-fortress/card.jpg', card, drawVolcano);
 };

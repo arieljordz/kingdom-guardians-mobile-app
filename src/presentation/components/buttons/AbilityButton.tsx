@@ -1,20 +1,10 @@
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 
 import { GameText } from '@/presentation/components/GameText';
 import { Icon } from '@/presentation/components/icons/Icon';
-import {
-  borderWidth,
-  colors,
-  getAbilityIcon,
-  radius,
-  shadows,
-  spacing,
-} from '@/presentation/theme';
+import { colors, getAbilityIcon, octagons, radius } from '@/presentation/theme';
 
 import { PressableScale } from './PressableScale';
-
-/** Slightly wider than tall, so that names stay on one line. */
-const ASPECT = 1.08;
 
 interface AbilityButtonProps {
   abilityId: string;
@@ -29,6 +19,7 @@ interface AbilityButtonProps {
   onPress: () => void;
 }
 
+/** An eight-sided stone button. Its rim turns gold when the ability is ready. */
 export function AbilityButton({
   abilityId,
   name,
@@ -51,31 +42,35 @@ export function AbilityButton({
       accessibilityLabel={`${name}. ${status}. ${description}`}
       disabled={!isReady}
       onPress={onPress}
-      style={{
-        ...styles.button,
-        width: Math.round(size * ASPECT),
-        height: size,
-        ...(isReady && styles.ready),
-      }}
+      style={{ ...styles.button, width: size, height: size }}
     >
+      <Image
+        accessible={false}
+        source={isReady ? octagons.ready : octagons.idle}
+        style={styles.frame}
+      />
       <View style={!isReady && styles.dimmed}>
-        <Icon name={getAbilityIcon(abilityId)} size={size * 0.56} />
-      </View>
-      {isCooling && <View style={[styles.cover, { height: coverHeight }]} />}
-      <View style={styles.name}>
-        <GameText
-          isHud
-          variant="small"
-          tone={isReady ? 'primary' : 'muted'}
-          align="center"
-          style={styles.label}
-        >
-          {name}
-        </GameText>
+        <Icon name={getAbilityIcon(abilityId)} size={size * 0.52} />
       </View>
       {isCooling && (
+        <View style={styles.window}>
+          <View style={[styles.cover, { height: coverHeight }]} />
+        </View>
+      )}
+      <GameText
+        isHud
+        isOnArt
+        variant="small"
+        tone={isReady ? 'primary' : 'muted'}
+        align="center"
+        numberOfLines={1}
+        style={styles.name}
+      >
+        {name}
+      </GameText>
+      {isCooling && (
         <View style={styles.timer}>
-          <GameText isHud isOnArt variant="counter" tone="primary">
+          <GameText isHud isOnArt variant="panelTitle" tone="primary">
             {cooldownSeconds}
           </GameText>
         </View>
@@ -85,37 +80,21 @@ export function AbilityButton({
 }
 
 const styles = StyleSheet.create({
-  button: {
-    alignItems: 'center',
-    paddingTop: 2,
-    borderRadius: radius.md,
-    borderWidth: borderWidth.regular,
-    borderColor: colors.border.ink,
-    backgroundColor: colors.background.deep,
+  button: { alignItems: 'center', justifyContent: 'center' },
+  frame: { position: 'absolute', width: '100%', height: '100%', resizeMode: 'stretch' },
+  dimmed: { opacity: 0.55 },
+  /** Keeps the cooldown inside the sloped corners. */
+  window: {
+    position: 'absolute',
+    top: '12%',
+    bottom: '12%',
+    left: '12%',
+    right: '12%',
+    justifyContent: 'flex-end',
+    borderRadius: radius.lg,
     overflow: 'hidden',
   },
-  ready: {
-    borderColor: colors.accent.goldLight,
-    backgroundColor: colors.status.magic,
-    boxShadow: shadows.raised,
-  },
-  dimmed: { opacity: 0.55 },
-  cover: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: colors.effects.cooldown,
-  },
-  name: { position: 'absolute', left: 0, right: 0, bottom: spacing.xs / 2, alignItems: 'center' },
-  label: { fontSize: 10, lineHeight: 12 },
-  timer: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: spacing.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  cover: { backgroundColor: colors.effects.cooldown },
+  name: { fontSize: 11, lineHeight: 13 },
+  timer: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
 });

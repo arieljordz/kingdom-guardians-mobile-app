@@ -1,0 +1,495 @@
+const m = require('../materials');
+const { createRandom } = require('../random');
+const { material, patterns } = require('../sculpt');
+const {
+  around,
+  addStoneRing,
+  addGrass,
+  addArch,
+  addWindow,
+  addBanner,
+  addLantern,
+  addRivets,
+} = require('./parts');
+
+/** Towers stand on y = 224 of a 220 x 280 grid. Levels grow taller and gain gold trim. */
+const TOWER = {
+  width: 220,
+  height: 280,
+  pixelWidth: 240,
+  ground: [110, 224],
+  pitch: 37,
+  isDetailed: true,
+};
+
+const { roundBricks, shingles } = patterns;
+
+const roof = material('#2B5FC4', { pattern: shingles(40), shine: 0.25 });
+const orbSurface = material('#1F49F2', {
+  pattern: patterns.swirl(13),
+  glow: 0.85,
+  shine: 0.5,
+  gloss: 40,
+  tip: '#7A3CF5',
+  tipAt: [0, 24],
+});
+const ridge = material('#1D418C', { shine: 0.3 });
+
+/** The same round foundation as an empty build pad, laid from separate stones. */
+function addBase(model, level) {
+  model.cone(0, 0, 0, 72, 70, 12, m.darkStone(roundBricks(66, 14, 9)));
+  addStoneRing(model, { y: 0, radius: 82, count: 19, height: 11, depth: 22, seed: 5 });
+  addStoneRing(model, { y: 10, radius: 63, count: 15, height: 11, depth: 20, seed: 8 });
+  if (level === 3) model.ring(0, 14, 0, 72, 2.6, m.gold);
+  addGrass(model, -68, 47, 0.9);
+  addGrass(model, 75, 35, 0.8);
+  addGrass(model, 38, 74, 0.7);
+  const moss = m.leaves('#3E5F24', '#5F8432', [-3, 4]);
+  model.ball(-58, 13, 46, [9, 3, 7], moss, { rough: 2, roughSize: 4 });
+  model.ball(64, 13, 36, [7, 3, 6], moss, { rough: 2, roughSize: 4 });
+}
+
+/** A round wall with a few stones that stick out. */
+function addWall(model, { bottom, top, height, brick = 18, seed = 3 }) {
+  model.cone(0, 20, 0, bottom, top, height, m.stone(roundBricks((bottom + top) / 2, brick, 12)));
+  const random = createRandom(seed);
+  around(model, 11, () => {
+    const share = 0.2 + random() * 0.6;
+    const radius = bottom + (top - bottom) * share;
+    const surface = m.blocks[Math.floor(random() * m.blocks.length)];
+    model.at({ y: 20 + height * share, z: radius - 1, ry: 0 }, () =>
+      model.box(0, 0, 0, 13 + random() * 5, 9, 6, surface, { round: 2 }),
+    );
+  });
+}
+
+function addDoor(model, z, y = 20) {
+  model.at({ y, z }, () => {
+    model.box(0, 12, -7, 26, 32, 10, m.blocks[0], { round: 3 });
+    addArch(model, 19, 17);
+    model.box(0, 9, -2, 19, 20, 5, m.darkWood, { round: 1 });
+    model.at({ y: 17, z: -2, rx: 90 }, () => model.cone(0, -2.5, 0, 9.5, 9.5, 5, m.darkWood));
+    for (const band of [6, 16]) model.box(0, band, 1, 18, 2.6, 1.6, m.darkSteel, { round: 0.5 });
+    model.ball(5, 11, 2, 1.8, m.gold);
+  });
+  model.box(0, 18, z + 9, 30, 9, 13, m.blocks[2], { round: 2 });
+  model.box(0, 13, z + 19, 36, 8, 12, m.blocks[0], { round: 2 });
+}
+
+function addArcher(model, y) {
+  model.at({ y, x: 2, ry: 48 }, () => {
+    model.cone(0, 0, 0, 11, 8, 24, m.leather);
+    model.ring(0, 9, 0, 10, 1.8, m.darkWood);
+    model.at({ y: 17, rz: 40 }, () => model.ring(0, 0, 0, 10, 1.5, m.darkWood));
+    for (const side of [-1, 1]) {
+      model.ball(side * 11, 25, 0, [6, 4.5, 6.5], m.leather);
+      model.ring(side * 11, 23, 0, 5.4, 1, m.bronze);
+    }
+    model.melt(2, () => {
+      model.ball(0, 37, 1, [8.6, 10, 9.4], m.skin);
+      model.ball(0, 30, 4, [6, 4, 5], m.skin);
+      model.ball(0, 36, 10.6, [1.8, 2.6, 2.2], m.skin);
+    });
+    // A hood that leaves the face free, and its collar.
+    model.melt(3, () => {
+      model.ball(0, 40, -6, [11.4, 12, 10], m.blue);
+      model.ball(0, 47, -9, 5, m.blue);
+      model.ball(0, 27, 0, [12.5, 5, 9.5], m.blue);
+    });
+    model.rod([-6, 46, 5], [6, 46.5, 5], 2.4, m.bark, { end: 1.8 });
+    for (const side of [-1, 1]) {
+      model.ball(side * 3.6, 38.4, 9.6, 1.5, m.black);
+      model.rod([side * 1.6, 41, 10.4], [side * 6, 42, 9], 0.9, m.bark);
+    }
+    // A quiver with arrows on the back.
+    model.at({ x: -8, y: 20, z: -11, rz: 18 }, () => {
+      model.cone(0, 0, 0, 4.4, 5.4, 20, m.darkWood);
+      for (const [x, z] of [
+        [-2, 0],
+        [2, 1],
+        [0, -2],
+      ]) {
+        model.rod([x, 18, z], [x, 27, z], 0.8, m.bone);
+        model.box(x, 27, z, 3, 5, 1, m.red, { round: 0.3 });
+      }
+    });
+    model.rod([-12, 23, 2], [-2, 25, 22], 4, m.leather, { end: 3.4 });
+    model.ball(-2, 25, 23, 3.8, m.skin);
+    model.rod([12, 23, 2], [6, 27, 12], 4, m.leather, { end: 3.4 });
+    model.ball(5, 27, 12, 3.6, m.skin);
+    // The bow bends towards the enemy and its string is pulled back.
+    for (const side of [-1, 1]) {
+      model.rod([-2, 26, 25], [-2, 26 + side * 13, 22], 2, m.wood, { end: 1.7 });
+      model.rod([-2, 26 + side * 13, 22], [-2, 26 + side * 21, 14], 1.7, m.wood, { end: 1 });
+      model.rod([-2, 26 + side * 21, 14], [3, 27, 9], 0.45, m.bone);
+    }
+    model.rod([3, 27, 8], [-3, 26, 40], 1, m.bone);
+    model.at({ x: -3, y: 26, z: 40, rx: 90 }, () => model.cone(0, 0, 0, 2.6, 0, 7, m.steel));
+  });
+}
+
+function buildArcher(model, level) {
+  addBase(model, level);
+  const wall = 62 + level * 14;
+  const top = 20 + wall;
+  const trim = level === 3 ? m.gold : m.darkSteel;
+  addWall(model, { bottom: 45, top: 37, height: wall });
+  addStoneRing(model, { y: 20, radius: 49, count: 12, height: 8, depth: 12, seed: 4 });
+  addDoor(model, 51);
+  if (level > 1) addBanner(model, top - 24, 45, 0.95);
+  else addWindow(model, top - 28, 40, 0.8);
+  model.at({ ry: 48 }, () => addWindow(model, 20 + wall * 0.42, 40, 0.8));
+  addLantern(model, -23, 48, 45);
+  // The wooden lookout, wider than the tower, on slanted beams.
+  around(
+    model,
+    8,
+    () => {
+      model.rod([0, top - 25, 36], [0, top - 1, 51], 3.6, m.beam);
+      model.ball(0, top - 25, 37, 4.6, m.beam);
+    },
+    0.5,
+  );
+  model.cone(0, top - 6, 0, 40, 52, 11, m.beam);
+  model.melt(0, () => {
+    model.cone(0, top + 4, 0, 53, 55, 21, m.wood);
+    model.cone(0, top + 9, 0, 47, 48, 40, m.darkWood, { isCut: true });
+  });
+  for (const y of [6, 20]) {
+    model.ring(0, top + y, 0, 54, 2.2, trim);
+    addRivets(model, top + y, 56, 16, level === 3 ? m.gold : m.steel);
+  }
+  // Pointed boards form the battlement.
+  around(
+    model,
+    12,
+    (index) => {
+      const lean = (index % 3) - 1;
+      model.at({ y: top + 26, z: 51.5, rz: lean * 2 }, () => {
+        model.box(0, 0, 0, 14, 17, 6, m.wood, { round: 1.6 });
+        model.box(0, 8.5, 0, 16, 3.4, 8, m.beam, { round: 1.2 });
+      });
+    },
+    0.5,
+  );
+  addArcher(model, top + 12);
+  if (level < 3) return;
+  for (const [x, z] of [
+    [-38, 28],
+    [38, 28],
+    [-38, -28],
+    [38, -28],
+  ]) {
+    model.box(x, top + 40, z, 6.4, 46, 6.4, m.beam);
+    model.box(x, top + 34, z, 8.4, 3, 8.4, m.gold, { round: 0.8 });
+    model.rod([x, top + 46, z], [x * 0.55, top + 60, z], 2.4, m.beam);
+  }
+  model.cone(0, top + 60, 0, 58, 5, 44, roof, { sides: 8 });
+  around(
+    model,
+    8,
+    () => {
+      model.rod([0, top + 61, 62], [0, top + 103, 6], 2.6, ridge, { end: 1.8 });
+      model.ball(0, top + 61, 62, 3.4, m.gold);
+    },
+    0.5,
+  );
+  model.ring(0, top + 61, 0, 57, 2.4, m.gold);
+  model.cone(0, top + 101, 0, 7, 4, 5, m.gold);
+  model.ball(0, top + 108, 0, 4.6, m.gold);
+}
+
+function buildMage(model, level) {
+  addBase(model, level);
+  const wall = 66 + level * 15;
+  const top = 20 + wall;
+  const trim = level > 1 ? m.gold : m.darkSteel;
+  addWall(model, { bottom: 43, top: 27, height: wall, brick: 17, seed: 6 });
+  addStoneRing(model, { y: 20, radius: 48, count: 12, height: 9, depth: 12, seed: 7 });
+  // Buttresses with blue caps.
+  around(
+    model,
+    4,
+    () => {
+      model.at({ z: 44, rx: -9 }, () => {
+        model.box(0, 20 + wall * 0.22, 0, 11, wall * 0.5, 11, m.blocks[1], { round: 2 });
+        model.box(0, 20 + wall * 0.48, 0, 13, 4, 13, m.paleStone(null), { round: 1.2 });
+        model.cone(0, 22 + wall * 0.48, 0, 6, 0, 12, m.blue, { sides: 4, round: 0.6 });
+      });
+    },
+    0.5,
+  );
+  addDoor(model, 49);
+  addWindow(model, 20 + wall * 0.52, 35);
+  for (const turn of [-62, 62]) {
+    model.at({ ry: turn }, () => addWindow(model, 20 + wall * 0.6, 34, 0.8));
+  }
+  model.ring(0, 20 + wall * 0.9, 0, 30, 2.2, trim);
+  // The collar carries glowing signs and a small battlement.
+  model.cone(0, top - 6, 0, 28, 41, 12, m.paleStone(roundBricks(36, 16, 14)));
+  model.cone(0, top + 5, 0, 43, 43, 9, m.blocks[1]);
+  model.ring(0, top + 5, 0, 43, 1.9, trim);
+  around(model, 10, () => {
+    model.at({ y: top + 9.5, z: 43, rz: 45 }, () =>
+      model.box(0, 0, 0, 4, 4, 2, m.window, { round: 0.4 }),
+    );
+  });
+  around(
+    model,
+    10,
+    () => {
+      model.box(0, top + 17, 39, 11, 8, 7, m.paleStone(null), { round: 1.6 });
+    },
+    0.5,
+  );
+  model.cone(0, top + 12, 0, 20, 14, 7, trim);
+  // Four claws hold the orb.
+  around(
+    model,
+    4,
+    () => {
+      model.at({ y: top + 12 }, () => {
+        model.cone(0, -1, 35, 7.5, 6, 6, trim);
+        model.rod([0, 0, 35], [0, 20, 40], 5.6, m.blue, { end: 4.8 });
+        model.ring(0, 17, 39, 5, 1.4, trim);
+        model.rod([0, 20, 40], [0, 32, 34], 4.8, m.blue, { end: 3 });
+        model.rod([0, 32, 34], [0, 39, 28], 2.8, trim, { end: 0.7 });
+      });
+    },
+    0.5,
+  );
+  const orb = 18 + level * 2.5;
+  model.ball(0, top + 32, 0, orb, orbSurface);
+  // Sparks that circle the orb.
+  around(
+    model,
+    5,
+    (index) => {
+      model.ball(0, top + 24 + (index % 3) * 9, orb + 5, 1.5, m.window);
+    },
+    0.3,
+  );
+  if (level > 1) {
+    model.at({ y: top + 32, rx: 24, rz: 20 }, () => {
+      model.ring(0, 0, 0, orb + 8, 1.7, m.gold);
+      around(model, 3, () => model.ball(0, 0, orb + 8, 3, m.gold));
+    });
+  }
+  if (level === 3) {
+    model.at({ y: top + 32, rx: -30, rz: -28 }, () => model.ring(0, 0, 0, orb + 13, 1.7, m.gold));
+    for (const side of [-1, 1]) {
+      model.at({ x: side * 60, y: top + 18, z: 6 }, () => {
+        model.ring(0, 0, 0, 7.6, 1.2, m.gold);
+        model.cone(0, 0, 0, 8, 0, 18, m.violet, { sides: 5, round: 0.5 });
+        model.at({ rx: 180 }, () =>
+          model.cone(0, 0, 0, 8, 0, 14, m.violet, { sides: 5, round: 0.5 }),
+        );
+      });
+    }
+  }
+}
+
+/** A spoked wheel that faces x. */
+function addWheel(model, x, y, z, trim) {
+  model.at({ x, y, z, rz: 90 }, () => {
+    model.ring(0, 0, 0, 15, 3, m.beam);
+    model.ring(0, 0, 0, 17.4, 1.8, trim);
+    around(model, 8, () => model.rod([0, 0, 0], [0, 0, 14], 1.9, m.wood));
+    model.cone(0, -4, 0, 5, 5, 8, m.beam);
+    model.ball(0, 4, 0, 3.4, trim);
+    model.ball(0, -4, 0, 3.4, trim);
+    addRivets(model, 0, 18.8, 8, m.steel, 1.2);
+  });
+}
+
+function addBarrel(model, level) {
+  const trim = level === 3 ? m.gold : m.bronze;
+  const body = level === 1 ? m.iron : m.darkSteel;
+  // Thick at the powder, narrow in the middle and wide at the mouth.
+  model.cone(0, -38, 0, 25, 23.5, 28, body, { round: 3 });
+  model.cone(0, -12, 0, 22, 20, 26, body);
+  model.cone(0, 12, 0, 19.5, 18.5, 26, m.bronze);
+  model.ball(0, -37, 0, [23, 12, 23], m.bronze);
+  model.cone(0, -53, 0, 5, 7, 7, trim);
+  model.ball(0, -55, 0, 6, trim);
+  model.melt(0, () => {
+    model.cone(0, 36, 0, 20, 26, 12, m.bronze, { round: 2 });
+    model.cone(0, 47, 0, 26.5, 25, 8, trim, { round: 2.4 });
+    model.cone(0, 41, 0, 14.5, 15.5, 30, m.void, { isCut: true });
+  });
+  for (const [y, radius] of [
+    [-30, 25],
+    [-11, 23.5],
+    [13, 20.5],
+    [36, 20.5],
+  ]) {
+    model.ring(0, y, 0, radius, 2.6, trim);
+  }
+  addRivets(model, -20.5, 24.4, 10, trim);
+  // Handles, and the fuse with its spark on top.
+  for (const side of [-1, 1]) {
+    model.rod([side * 7, -6, -21], [side * 7, -2, -27], 1.8, trim);
+    model.rod([side * 7, -2, -27], [side * 7, 6, -27], 1.8, trim);
+    model.rod([side * 7, 6, -27], [side * 7, 10, -20], 1.8, trim);
+  }
+  model.rod([0, -30, -24], [0, -34, -33], 1.4, m.rope);
+  model.ball(0, -35, -34, 2.6, m.ember);
+}
+
+function buildCannon(model, level) {
+  addBase(model, level);
+  const size = 0.92 + level * 0.08;
+  const trim = level === 3 ? m.gold : m.darkSteel;
+  model.cone(0, 20, 0, 54, 50, 14, m.plank);
+  model.ring(0, 27, 0, 53, 2.4, trim);
+  addRivets(model, 27, 55, 18, level === 3 ? m.gold : m.steel);
+  if (level > 1) {
+    around(
+      model,
+      9,
+      (index) => {
+        const surface = m.blocks[index % m.blocks.length];
+        model.box(0, 19, 62, 25, 12, 13, surface, { round: 2.6 });
+        model.box(-6.4, 29.5, 62, 11.6, 9, 12, m.blocks[(index + 1) % 4], { round: 2.4 });
+        model.box(6.2, 28.5, 62, 11.4, 8, 12, m.blocks[(index + 2) % 4], { round: 2.4 });
+      },
+      0.5,
+    );
+  }
+  // Cannonballs and a powder keg.
+  model.at({ x: -34, y: 34, z: 25 }, () => {
+    for (const [x, y, z] of [
+      [-6, 5, 0],
+      [6, 5, 0],
+      [0, 5, 9],
+      [0, 13, 3],
+    ]) {
+      model.ball(x, y, z, 6, m.darkSteel);
+    }
+  });
+  model.at({ x: 30, y: 34, z: -30 }, () => {
+    model.cone(0, 0, 0, 9, 11, 10, m.wood);
+    model.cone(0, 9, 0, 11, 9, 10, m.wood);
+    model.ring(0, 4, 0, 10.4, 1.4, m.darkSteel);
+    model.ring(0, 15, 0, 10.4, 1.4, m.darkSteel);
+  });
+  model.at({ y: 34, ry: 52, s: size }, () => {
+    for (const side of [-1, 1]) {
+      // Stepped sides carry the barrel.
+      model.box(side * 23, 13, -4, 8, 24, 52, m.plank, { round: 2 });
+      model.box(side * 23, 28, 2, 8, 14, 34, m.plank, { round: 2 });
+      model.box(side * 23, 36, 5, 10, 5, 20, trim, { round: 1.2 });
+      for (const z of [-24, 16]) model.box(side * 23, 13, z, 9.6, 25, 4, trim, { round: 1 });
+      model.at({ x: side * 27.6, y: 29, z: -8 }, () => model.ball(0, 0, 0, 1.9, m.steel));
+      model.at({ x: side * 27.6, y: 29, z: 14 }, () => model.ball(0, 0, 0, 1.9, m.steel));
+      addWheel(model, side * 31, 14, -4, trim);
+    }
+    model.rod([-34, 14, -4], [34, 14, -4], 3.4, m.darkSteel);
+    model.box(0, 8, -20, 42, 8, 10, m.beam);
+    model.at({ y: 40, rx: 64 }, () => {
+      model.rod([-27, -2, 2], [27, -2, 2], 4.6, trim);
+      addBarrel(model, level);
+    });
+  });
+  if (level === 3) addBanner(model, 27, 71, 0.62, m.red);
+}
+
+const facets = patterns.mottled(13, 0.7, 0);
+const crystal = material('#1B7FD6', {
+  pattern: facets,
+  shine: 1,
+  gloss: 60,
+  glow: 0.34,
+  tip: '#3FA6F0',
+  tipAt: [0, 44],
+});
+const crystalTip = material('#3FA6F0', {
+  pattern: facets,
+  shine: 1,
+  gloss: 60,
+  glow: 0.4,
+  tip: '#CFF3FF',
+  tipAt: [2, 26],
+});
+
+function addCrystal(model, x, y, z, radius, height, lean = 0, turn = 0) {
+  model.at({ x, y, z, rz: lean, ry: turn }, () => {
+    const waist = height * 0.58;
+    model.cone(0, 0, 0, radius * 0.68, radius, waist, crystal, { sides: 6, round: 0.4 });
+    // A cut tip that is not quite in the middle looks grown, not made.
+    model.at({ y: waist - 0.6, rz: 5 }, () =>
+      model.cone(0, 0, 0, radius, 0, height * 0.44, crystalTip, { sides: 6, round: 0.4 }),
+    );
+    model.cone(radius * 0.62, 0, radius * 0.5, radius * 0.42, 0, height * 0.42, crystalTip, {
+      sides: 5,
+      round: 0.3,
+    });
+  });
+}
+
+function buildFrost(model, level) {
+  addBase(model, level);
+  const wall = 38 + level * 14;
+  const top = 20 + wall;
+  const trim = level > 1 ? m.gold : m.darkSteel;
+  addWall(model, { bottom: 46, top: 33, height: wall, seed: 9 });
+  addStoneRing(model, { y: 20, radius: 50, count: 12, height: 9, depth: 12, seed: 2 });
+  addWindow(model, 20 + wall * 0.34, 42, 1.05);
+  for (const turn of [-58, 58]) {
+    model.at({ ry: turn }, () => addWindow(model, 20 + wall * 0.36, 41, 0.8));
+  }
+  model.cone(0, top - 6, 0, 33, 43, 13, m.paleStone(roundBricks(38, 16, 14)));
+  model.ring(0, top + 6, 0, 43, 2.2, trim);
+  // A battlement with snow on top and icicles below.
+  around(
+    model,
+    10,
+    (index) => {
+      model.box(0, top + 12, 40, 14, 12, 8, m.blocks[index % 4], { round: 2 });
+      model.ball(0, top + 18, 40, [7.4, 2.8, 4.6], m.snow, { rough: 1.6, roughSize: 5 });
+    },
+    0.5,
+  );
+  const random = createRandom(12);
+  around(model, 14, () => {
+    const length = 9 + random() * 13;
+    model.at({ y: top + 3, z: 43, rx: 180 }, () =>
+      model.cone(0, 0, 0, 2.9, 0, length, crystal, { round: 0.3 }),
+    );
+  });
+  addCrystal(model, 0, top + 4, 0, 17, 74 + level * 7, 3, 12);
+  const shards = 4 + level;
+  for (let shard = 0; shard < shards; shard++) {
+    const angle = (shard / shards) * Math.PI * 2 + 0.4;
+    const [x, z] = [Math.sin(angle) * 23, Math.cos(angle) * 23];
+    addCrystal(model, x, top + 4, z, 9.5, 38 + (shard % 3) * 9, -x * 0.7, shard * 25);
+  }
+  for (const [x, z] of [
+    [-41, 40],
+    [46, 34],
+    [12, 57],
+  ]) {
+    model.ball(x, 21, z, [10, 4.5, 7], m.snow, { rough: 3, roughSize: 5 });
+  }
+  if (level > 1) {
+    for (const [x, z, height] of [
+      [-60, 20, 34],
+      [58, 26, 28],
+      [-34, 54, 20],
+      [40, 48, 18],
+    ]) {
+      addCrystal(model, x, 10, z, 8, height, -x * 0.25);
+    }
+  }
+  if (level === 3) model.ring(0, 34, 0, 46, 2.4, m.gold);
+}
+
+const TOWERS = { archer: buildArcher, mage: buildMage, cannon: buildCannon, frost: buildFrost };
+
+module.exports = Object.entries(TOWERS).flatMap(([id, build]) =>
+  [1, 2, 3].map((level) => ({
+    file: `towers/${id}/level-${level}.png`,
+    ...TOWER,
+    build: (model) => build(model, level),
+  })),
+);

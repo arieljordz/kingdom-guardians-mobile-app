@@ -101,6 +101,11 @@ export const scenery = {
   pine: require('../../../assets/scenery/pine.png'),
   bush: require('../../../assets/scenery/bush.png'),
   rock: require('../../../assets/scenery/rock.png'),
+  cliff: require('../../../assets/scenery/cliff.png'),
+  house: require('../../../assets/scenery/house.png'),
+  banner: require('../../../assets/scenery/banner.png'),
+  fence: require('../../../assets/scenery/fence.png'),
+  cart: require('../../../assets/scenery/cart.png'),
   mushrooms: require('../../../assets/scenery/mushrooms.png'),
   flowers: require('../../../assets/scenery/flowers.png'),
   tuft: require('../../../assets/scenery/tuft.png'),
@@ -112,21 +117,33 @@ export const scenery = {
 
 export type SceneryId = keyof typeof scenery;
 
+/** Repeating textures of the battlefield. */
+export const ground = {
+  grass: require('../../../assets/scenery/ground/grass.jpg'),
+  dirt: require('../../../assets/scenery/ground/dirt.jpg'),
+} satisfies Record<string, Picture>;
+
+export type GroundId = keyof typeof ground;
+
 export const backgrounds = {
-  mainMenu: require('../../../assets/backgrounds/main-menu/castle.png'),
-  campaignMap: require('../../../assets/backgrounds/enchanted-forest/map.png'),
+  mainMenu: require('../../../assets/backgrounds/main-menu/castle.jpg'),
+  campaignMap: require('../../../assets/backgrounds/enchanted-forest/map.jpg'),
 } satisfies Record<string, Picture>;
 
 export const worldCards: Record<string, Picture> = {
-  'enchanted-forest': require('../../../assets/backgrounds/enchanted-forest/card.png'),
-  'desert-kingdom': require('../../../assets/backgrounds/desert-kingdom/card.png'),
-  'frozen-mountains': require('../../../assets/backgrounds/frozen-mountains/card.png'),
-  'volcanic-fortress': require('../../../assets/backgrounds/volcanic-fortress/card.png'),
+  'enchanted-forest': require('../../../assets/backgrounds/enchanted-forest/card.jpg'),
+  'desert-kingdom': require('../../../assets/backgrounds/desert-kingdom/card.jpg'),
+  'frozen-mountains': require('../../../assets/backgrounds/frozen-mountains/card.jpg'),
+  'volcanic-fortress': require('../../../assets/backgrounds/volcanic-fortress/card.jpg'),
 };
 
 export function getWorldCard(worldId: string): Picture {
   return worldCards[worldId] ?? backgrounds.mainMenu;
 }
 
-export const crest: Picture = require('../../../assets/splash-icon.png');
-export const woodTexture: Picture = require('../../../assets/ui/panels/wood.png');
+export const emblem: Picture = require('../../../assets/ui/emblem.png');
+export const stoneTexture: Picture = require('../../../assets/ui/panels/stone.jpg');
+export const octagons = {
+  idle: require('../../../assets/ui/buttons/octagon.png'),
+  ready: require('../../../assets/ui/buttons/octagon-ready.png'),
+} satisfies Record<string, Picture>;

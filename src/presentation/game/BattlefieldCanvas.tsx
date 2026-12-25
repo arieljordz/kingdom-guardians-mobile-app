@@ -9,7 +9,7 @@ import {
   type SkPicture,
 } from '@shopify/react-native-skia';
 import { memo, useEffect, useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { PixelRatio, StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import {
   useDerivedValue,
@@ -27,10 +27,11 @@ import { colors, duration, easeOut } from '@/presentation/theme';
 import type { BattleArt } from './battleArt';
 import { findTappedPad, layoutPads, TOWER_BODY_OFFSET } from './battlefieldLayout';
 import { ANCHORS } from './sprites';
-import { createTerrainPicture } from './terrainPicture';
+import { createTerrainImage, createTerrainPicture } from './terrainPicture';
 
-const PAD_WIDTH = 118;
-const TOWER_WIDTH = 138;
+/** The foundation of a tower is the same stone as its empty pad. */
+const PAD_WIDTH = 160;
+const TOWER_WIDTH = PAD_WIDTH;
 
 interface BattlefieldCanvasProps {
   level: LevelDefinition;
@@ -61,14 +62,8 @@ export const BattlefieldCanvas = memo(function BattlefieldCanvas({
 }: BattlefieldCanvasProps) {
   const pads = useMemo(() => layoutPads(level.buildPads), [level]);
   const terrain = useMemo(() => {
-    const topLeft = screenToMap(viewport, { x: 0, y: 0 });
-    const bottomRight = screenToMap(viewport, { x: size.width, y: size.height });
-    return createTerrainPicture(level, art, {
-      left: topLeft.x,
-      top: topLeft.y,
-      right: bottomRight.x,
-      bottom: bottomRight.y,
-    });
+    const picture = createTerrainPicture(level, art, viewport, size);
+    return { picture, image: createTerrainImage(picture, viewport, size, PixelRatio.get()) };
   }, [level, art, size, viewport]);
   const selectedTower = towers.find((tower) => tower.padId === selectedPadId);
   const occupiedPadIds = new Set(towers.map((tower) => tower.padId));
@@ -98,6 +93,16 @@ export const BattlefieldCanvas = memo(function BattlefieldCanvas({
         style={StyleSheet.absoluteFill}
       >
         <Canvas style={StyleSheet.absoluteFill}>
+          {terrain.image && (
+            <Image
+              image={terrain.image}
+              x={0}
+              y={0}
+              width={terrain.image.width() / PixelRatio.get()}
+              height={terrain.image.height() / PixelRatio.get()}
+              fit="fill"
+            />
+          )}
           <Group
             transform={[
               { translateX: viewport.offsetX },
@@ -105,7 +110,7 @@ export const BattlefieldCanvas = memo(function BattlefieldCanvas({
               { scale: viewport.scale },
             ]}
           >
-            <Picture picture={terrain} />
+            {!terrain.image && <Picture picture={terrain.picture} />}
             {pads.map(({ id, position }) => {
               if (occupiedPadIds.has(id)) return null;
               const isHighlighted = id === selectedPadId || openPadIds.has(id);

@@ -200,13 +200,13 @@ React Native Skia renders the battlefield:
 
 Render from immutable or safely copied snapshots. Avoid allocating large object graphs every frame. Reuse sprite/image resources and cap particle counts. Keep menus/HUD in regular React Native components.
 
-**Layout.** `battleLayout.ts` places the map. It compares two HUD arrangements, status along the top edge or stacked beside the map, and uses the one that shows the battle larger. Build pads, entrances and the tallest enemy of each level always stay clear of the controls. Narrow phones get compact controls and tablets get larger ones. Tips only use reserved HUD space.
+**Layout.** `battleLayout.ts` places the map. The counters are along the top edge and the build controls along the bottom. The wave status and tips go beside the map when there is room, which leaves more height for the battle, and under the counters otherwise. Build pads, entrances and the tallest enemy of each level always stay clear of the controls. Narrow phones get compact controls and tablets get larger ones. Tips only use reserved HUD space.
 
-**Static and moving layers.** Terrain, roads and scenery are recorded once per level and screen size. Everything that moves is recorded once per frame.
+**Static and moving layers.** Terrain, roads and scenery are drawn once per level and screen size into a single image, or a recorded picture if the device cannot make the image. Everything that moves is recorded once per frame.
 
 **Design system.** Screens take colors, type, spacing, sizes and pictures from `src/presentation/theme/` and are built from `src/presentation/components/`. Routes in `app/` only connect a URL to a screen in `src/presentation/screens/`.
 
-**Art.** `theme/assets.ts` lists every picture. `npm run generate:art` draws them, and replacing a PNG with one of the same proportions replaces the art. New towers, enemies, heroes and worlds need an entry there; tests check this.
+**Art.** `theme/assets.ts` lists every picture. `npm run generate:art` draws them, and replacing a picture with one of the same proportions replaces the art. Towers, units, scenery and most icons are 3D models in `scripts/art/models/`, rendered to ordinary PNG files by `scripts/art/sculpt.js`; the game itself does no 3D work. Models marked `isDetailed` (towers, units and scenery) also get worn edges, a tint per stone and dark contours. Parts used by both towers and scenery, such as arches, windows and banners, are in `models/parts.js`. The backgrounds show the scenery pictures, so run the full command after changing scenery. A full run takes several minutes; `npm run generate:art towers/` redraws only the models whose file name contains that text. If a model stands on a different point of its picture, update the anchors in `game/sprites.ts`. New towers, enemies, heroes and worlds need an entry there; tests check this.
 
 ### 10. Persistence
 

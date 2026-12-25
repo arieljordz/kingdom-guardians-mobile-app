@@ -67,12 +67,14 @@ Create a polished fantasy medieval visual identity.
 
 ### Visual inspiration
 
+The approved target is `docs/references/kingdom-guardians-3d-hud-reference.png`: lit, 3D-looking art on textured ground, with slate and bronze controls on a stone ledge. The camera stays top-down and the authored paths stay as they are.
+
 Use design inspiration from professional fantasy strategy and tower defense games.
 
 The interface should combine:
 
 - Medieval fantasy artwork.
-- Stone and wood interface panels.
+- Dark slate panels with bronze rims, and carved stone.
 - Gold metallic accents.
 - Decorative borders.
 - Illustrated tower and hero icons.
@@ -134,8 +136,9 @@ Use these colors as the initial design foundation.
 
 | Token        | Color   | Usage                 |
 | ------------ | ------- | --------------------- |
-| Forest Dark  | #263D32 | Main HUD backgrounds  |
-| Forest Green | #405849 | Secondary panels      |
+| Slate        | #2A2D32 | Main HUD backgrounds  |
+| Light Slate  | #434850 | Secondary panels      |
+| Bronze       | #A77B42 | Rims of controls      |
 | Gold         | #C69A42 | Primary highlights    |
 | Light Gold   | #E6C778 | Selected states       |
 | Crimson      | #873E39 | Health and danger     |
@@ -150,8 +153,8 @@ Create semantic tokens:
 ```
 export const colors = {
   background: {
-    primary: "#263D32",
-    secondary: "#405849",
+    primary: "#2A2D32",
+    secondary: "#434850",
   },
   accent: {
     gold: "#C69A42",
@@ -275,13 +278,14 @@ Display:
 - Pause.
 - Game speed.
 
-Suggested arrangement:
+Arrangement:
 
 ```
-┌──────────────────────────────────────────────────────────────┐
-│ LEVEL 1-1     WAVE 3/8       GOLD 450     LIVES 18    II  1X │
-└──────────────────────────────────────────────────────────────┘
+(portrait) Sir Aldric      (gold 450) (lives 18) (Wave 3/8)      [1x] [II]
+           [health bar]       wave status, level name or tip
 ```
+
+On long phones the status line moves under the speed and pause buttons, beside the map, so the battle gets its height.
 
 Requirements:
 
@@ -327,6 +331,8 @@ Do not put all gameplay UI inside the Skia canvas.
 
 ### 5.4 Bottom tower construction bar
 
+The controls stand on a stone ledge: hero abilities at the left, tower cards in the middle, the start-wave button at the right.
+
 Display four tower cards:
 
 | Tower  | Cost |
@@ -365,7 +371,7 @@ Keep the tower bar compact enough that the battlefield remains visible.
 
 ### 5.5 Hero controls
 
-Create a dedicated hero control area.
+The portrait and health are in the top left corner. The abilities are eight-sided stone buttons in the bottom left corner. Do not show values the game does not have, such as a hero level or ability charges.
 
 Display:
 
@@ -739,7 +745,8 @@ src/presentation/
 │   ├── GameHUD.tsx
 │   ├── TopStatusBar.tsx
 │   ├── TowerBuildBar.tsx
-│   ├── HeroControls.tsx
+│   ├── HeroBadge.tsx
+│   ├── HeroAbilities.tsx
 │   ├── TowerInfoPanel.tsx
 │   ├── WaveNotification.tsx
 │   ├── PauseOverlay.tsx
