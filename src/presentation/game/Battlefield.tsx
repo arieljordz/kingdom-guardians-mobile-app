@@ -1,0 +1,129 @@
+import { Canvas, Circle, Fill, Group, Path, RoundedRect } from '@shopify/react-native-skia';
+import { useMemo, useState } from 'react';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+
+import type { LevelDefinition } from '@/content/schemas/level';
+import { createViewport, normalizedToMap } from '@/engine/math/viewport';
+import { colors } from '@/presentation/theme/theme';
+
+import {
+  findTappedPad,
+  layoutPads,
+  layoutRoads,
+  PAD_SIZE,
+  ROAD_WIDTH,
+  type PadLayout,
+} from './battlefieldLayout';
+
+const ROAD_EDGE_WIDTH = 12;
+const PAD_CORNER = 14;
+const PAD_MARK_SIZE = 18;
+const HERO_RADIUS = 26;
+
+interface BattlefieldProps {
+  level: LevelDefinition;
+  selectedPadId: string | null;
+  onSelectPad: (padId: string | null) => void;
+}
+
+export function Battlefield({ level, selectedPadId, onSelectPad }: BattlefieldProps) {
+  const [size, setSize] = useState({ width: 0, height: 0 });
+  const pads = useMemo(() => layoutPads(level.buildPads), [level]);
+  const roads = useMemo(() => layoutRoads(level), [level]);
+  const viewport = createViewport(size.width, size.height);
+  const hero = normalizedToMap(level.hero.startPosition);
+
+  const handleLayout = (event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setSize({ width, height });
+  };
+
+  const tap = Gesture.Tap()
+    .runOnJS(true)
+    .onEnd((event, success) => {
+      if (!success || !viewport) return;
+      onSelectPad(findTappedPad(pads, viewport, event)?.id ?? null);
+    });
+
+  return (
+    <GestureDetector gesture={tap}>
+      <View
+        accessible
+        accessibilityLabel={`${level.name} battlefield with ${pads.length} build pads`}
+        collapsable={false}
+        onLayout={handleLayout}
+        style={styles.root}
+      >
+        {viewport && (
+          <Canvas style={StyleSheet.absoluteFill}>
+            <Fill color={colors.grass} />
+            <Group
+              transform={[
+                { translateX: viewport.offsetX },
+                { translateY: viewport.offsetY },
+                { scale: viewport.scale },
+              ]}
+            >
+              {roads.map((road) => (
+                <Road key={road} path={road} />
+              ))}
+              {pads.map((pad) => (
+                <BuildPad key={pad.id} pad={pad} isSelected={pad.id === selectedPadId} />
+              ))}
+              <Circle cx={hero.x} cy={hero.y} r={HERO_RADIUS} color={colors.hero} />
+              <Circle
+                cx={hero.x}
+                cy={hero.y}
+                r={HERO_RADIUS}
+                color={colors.text}
+                style="stroke"
+                strokeWidth={5}
+              />
+            </Group>
+          </Canvas>
+        )}
+      </View>
+    </GestureDetector>
+  );
+}
+
+function Road({ path }: { path: string }) {
+  const stroke = { path, style: 'stroke', strokeJoin: 'round' } as const;
+  return (
+    <>
+      <Path {...stroke} color={colors.roadEdge} strokeWidth={ROAD_WIDTH + ROAD_EDGE_WIDTH} />
+      <Path {...stroke} color={colors.road} strokeWidth={ROAD_WIDTH} />
+    </>
+  );
+}
+
+function BuildPad({ pad, isSelected }: { pad: PadLayout; isSelected: boolean }) {
+  const { x, y } = pad.position;
+  const half = PAD_SIZE / 2;
+  const square = { x: x - half, y: y - half, width: PAD_SIZE, height: PAD_SIZE, r: PAD_CORNER };
+  const plus =
+    `M ${x - PAD_MARK_SIZE} ${y} H ${x + PAD_MARK_SIZE} ` +
+    `M ${x} ${y - PAD_MARK_SIZE} V ${y + PAD_MARK_SIZE}`;
+  return (
+    <>
+      {isSelected && (
+        <Circle
+          cx={x}
+          cy={y}
+          r={PAD_SIZE * 0.8}
+          color={colors.accent}
+          style="stroke"
+          strokeWidth={8}
+        />
+      )}
+      <RoundedRect {...square} color={colors.padFill} />
+      <RoundedRect {...square} color={colors.padEdge} style="stroke" strokeWidth={6} />
+      <Path path={plus} color={colors.padMark} style="stroke" strokeWidth={8} strokeCap="round" />
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { flex: 1, overflow: 'hidden' },
+});
