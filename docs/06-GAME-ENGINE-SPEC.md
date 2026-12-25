@@ -64,7 +64,7 @@ Suggested top-level state:
 
 ```ts
 interface GameState {
-  phase: "ready" | "playing" | "paused" | "victory" | "defeat";
+  phase: "ready" | "playing" | "victory" | "defeat"; // pause is separate, so resuming keeps the phase
   levelId: string;
   elapsedSeconds: number;
   speed: 1 | 2;
@@ -109,6 +109,8 @@ A wave definition includes:
 - optional modifiers.
 
 The player starts wave 1. When a wave completes, the next wave's countdown begins; it starts at zero or when the player starts it early. Only one wave runs at a time.
+
+At most 100 enemies may be active. Further spawns wait for space and are never dropped.
 
 The scheduler must not spawn duplicate enemies after pause/resume or speed changes. Wave completion requires:
 - all configured spawns emitted,

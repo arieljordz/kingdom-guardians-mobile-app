@@ -1,7 +1,17 @@
-import { Canvas, Circle, Fill, Group, Path, RoundedRect } from '@shopify/react-native-skia';
+import {
+  Canvas,
+  Circle,
+  Fill,
+  Group,
+  Path,
+  Picture,
+  RoundedRect,
+  type SkPicture,
+} from '@shopify/react-native-skia';
 import { useMemo, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import type { SharedValue } from 'react-native-reanimated';
 
 import type { LevelDefinition } from '@/content/schemas/level';
 import { createViewport, normalizedToMap } from '@/engine/math/viewport';
@@ -23,11 +33,12 @@ const HERO_RADIUS = 26;
 
 interface BattlefieldProps {
   level: LevelDefinition;
+  enemyPicture: SharedValue<SkPicture>;
   selectedPadId: string | null;
   onSelectPad: (padId: string | null) => void;
 }
 
-export function Battlefield({ level, selectedPadId, onSelectPad }: BattlefieldProps) {
+export function Battlefield({ level, enemyPicture, selectedPadId, onSelectPad }: BattlefieldProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const pads = useMemo(() => layoutPads(level.buildPads), [level]);
   const roads = useMemo(() => layoutRoads(level), [level]);
@@ -80,6 +91,7 @@ export function Battlefield({ level, selectedPadId, onSelectPad }: BattlefieldPr
                 style="stroke"
                 strokeWidth={5}
               />
+              <Picture picture={enemyPicture} />
             </Group>
           </Canvas>
         )}
