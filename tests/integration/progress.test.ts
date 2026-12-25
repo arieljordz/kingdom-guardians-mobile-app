@@ -4,7 +4,10 @@ import { join } from 'node:path';
 
 import type { LevelResult } from '@/domain/progression';
 import { migrations, runMigrations } from '@/infrastructure/database/migrations';
+import { DEFAULT_SETTINGS } from '@/domain/settings';
 import { ProgressRepository } from '@/infrastructure/repositories/ProgressRepository';
+
+import { SettingsRepository } from '@/infrastructure/repositories/SettingsRepository';
 
 import { NodeDatabase } from '../support/nodeDatabase';
 
@@ -151,6 +154,37 @@ describe('saving results', () => {
     const { repository, find } = await open();
     for (const levelId of ORDER) await repository.saveResult(victory(levelId));
     expect(await find('three')).toMatchObject({ isCompleted: true });
+  });
+});
+
+describe('settings', () => {
+  const changed = {
+    isMusicEnabled: false,
+    musicVolume: 0.3,
+    isSfxEnabled: false,
+    sfxVolume: 1,
+    isHapticsEnabled: false,
+    hasReducedEffects: true,
+  };
+
+  it('start with the documented defaults', async () => {
+    const { database } = await open();
+    expect(await new SettingsRepository(database).get()).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it('are saved, and survive restarting and deleting progress', async () => {
+    const { database, repository } = await open();
+    await new SettingsRepository(database).save(changed);
+    await open(database);
+    await repository.reset();
+    expect(await new SettingsRepository(database).get()).toEqual(changed);
+  });
+
+  it('reject a volume outside 0 to 1', async () => {
+    const { database } = await open();
+    const settings = new SettingsRepository(database);
+    await expect(settings.save({ ...changed, sfxVolume: 1.5 })).rejects.toThrow();
+    expect(await settings.get()).toEqual(DEFAULT_SETTINGS);
   });
 });
 

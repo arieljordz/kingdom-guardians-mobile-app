@@ -70,6 +70,9 @@ function spawnEnemy(
     slow: null,
     heldSeconds: 0,
     contactCooldownSeconds: 0,
+    special: enemy.special,
+    specialCooldownSeconds: enemy.special?.cooldownSeconds ?? 0,
+    windupSeconds: 0,
     ...locateOnRoute(route, 0),
   });
   emit({ type: 'EnemySpawned', enemyId: id, definitionId: enemy.id });

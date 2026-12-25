@@ -3,6 +3,7 @@ import type { LevelDefinition } from '@/content/schemas/level';
 import type { LevelResult } from '@/domain/progression';
 import { calculateFinalScore, calculateStars } from '@/domain/scoring';
 import type { GameCommand } from '@/engine/commands';
+import type { GameEvent } from '@/engine/events';
 import { GameEngine } from '@/engine/GameEngine';
 import { GameLoop } from '@/engine/GameLoop';
 import type { GameSnapshot } from '@/engine/snapshot';
@@ -26,14 +27,16 @@ export class GameSession {
     return this.engine.getSnapshot();
   }
 
-  advance(frameDeltaSeconds: number): GameSnapshot {
+  /** Runs the simulation for one frame and returns what changed. */
+  advance(frameDeltaSeconds: number): { snapshot: GameSnapshot; events: GameEvent[] } {
     this.loop.advance(frameDeltaSeconds);
     const snapshot = this.engine.getSnapshot();
-    for (const event of this.engine.drainEvents()) {
+    const events = this.engine.drainEvents();
+    for (const event of events) {
       if (event.type === 'LevelWon') this.pendingResult = this.createResult('victory', snapshot);
       if (event.type === 'LevelLost') this.pendingResult = this.createResult('defeat', snapshot);
     }
-    return snapshot;
+    return { snapshot, events };
   }
 
   /** Returns the result once, after the level ends, so it cannot be saved twice. */

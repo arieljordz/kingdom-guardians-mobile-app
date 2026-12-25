@@ -191,6 +191,14 @@ Hero state includes health, position, destination, attack cooldown, target, abil
 - Abilities are implemented as domain effects, not UI-only animations.
 - On defeat the hero is removed from combat and respawns at full health at the level's hero start position after `respawnSeconds`. Ability cooldowns keep running.
 
+### 11a. Boss special attacks
+
+- A boss may have one special attack, defined in enemy content. It cycles through cooldown, warning and strike.
+- The Forest Guardian's Root Slam stops every tower in its radius from firing for a few seconds. The radius is measured where the boss stands when it lands.
+- Below a set share of health the boss is enraged and uses the shorter cooldown.
+- Using Shield Wall on the boss during the warning cancels the attack and restarts the cooldown.
+- Special attacks update after the hero and before towers.
+
 ### 12. Economy and game outcome
 
 All gold mutations pass through EconomySystem. Reward events must be idempotent. Selling tower refund is based on total invested cost and configured refund percentage, rounded down. Shots already in flight from a sold tower still land.

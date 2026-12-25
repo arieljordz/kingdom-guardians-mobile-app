@@ -13,6 +13,12 @@ export interface EnemySnapshot {
   readonly healthFraction: number;
   readonly isSlowed: boolean;
   readonly isHeld: boolean;
+  /** Set while a special attack's warning is showing. Progress runs from 0 to 1. */
+  readonly warning: {
+    readonly name: string;
+    readonly radius: number;
+    readonly progress: number;
+  } | null;
 }
 
 export interface HeroSnapshot {
@@ -73,6 +79,8 @@ export interface GameSnapshot {
   readonly towers: readonly TowerSnapshot[];
   /** Positions of towers currently boosted by a hero ability. */
   readonly boostedTowers: readonly Vec2[];
+  /** Positions of towers that cannot fire right now. */
+  readonly stunnedTowers: readonly Vec2[];
   readonly enemies: readonly EnemySnapshot[];
   readonly projectiles: readonly ProjectileSnapshot[];
 }
@@ -139,6 +147,9 @@ export function createSnapshot(
     boostedTowers: Array.from(state.towers.values()).flatMap((tower) =>
       tower.boost ? [tower.position] : [],
     ),
+    stunnedTowers: Array.from(state.towers.values()).flatMap((tower) =>
+      tower.stunnedSeconds > 0 ? [tower.position] : [],
+    ),
     enemies: Array.from(state.enemies.values(), (enemy) => ({
       id: enemy.id,
       definitionId: enemy.definitionId,
@@ -146,6 +157,14 @@ export function createSnapshot(
       healthFraction: enemy.health / enemy.maxHealth,
       isSlowed: enemy.slow !== null,
       isHeld: enemy.heldSeconds > 0,
+      warning:
+        enemy.special && enemy.windupSeconds > 0
+          ? {
+              name: enemy.special.name,
+              radius: enemy.special.radius,
+              progress: 1 - enemy.windupSeconds / enemy.special.windupSeconds,
+            }
+          : null,
     })),
     projectiles: Array.from(state.projectiles.values(), (projectile) => ({
       id: projectile.id,

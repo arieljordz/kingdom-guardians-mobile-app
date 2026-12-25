@@ -89,6 +89,9 @@ function makeEnemy(id: string, changes: Partial<EnemyState> = {}): EnemyState {
     contactAttack: undefined,
     heldSeconds: 0,
     contactCooldownSeconds: 0,
+    special: undefined,
+    specialCooldownSeconds: 0,
+    windupSeconds: 0,
     ...changes,
   };
 }

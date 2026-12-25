@@ -18,6 +18,7 @@ import { moveEnemies, resolveEscapes } from './systems/movementSystem';
 import { resolveOutcome } from './systems/outcomeSystem';
 import { updateProjectiles } from './systems/projectileSystem';
 import { setTargeting, updateTowers } from './systems/towerSystem';
+import { updateSpecialAttacks } from './systems/specialAttackSystem';
 import { sellTower, upgradeTower } from './systems/upgradeSystem';
 import { startWave, updateWaves } from './systems/waveSystem';
 
@@ -94,6 +95,7 @@ export class GameEngine {
     updateWaves(this.state, this.plan, deltaSeconds, emit);
     moveEnemies(this.state, this.plan, deltaSeconds);
     updateHero(this.state, this.plan, deltaSeconds, emit);
+    updateSpecialAttacks(this.state, deltaSeconds, emit);
     updateTowers(this.state, this.plan, deltaSeconds, emit);
     updateProjectiles(this.state, deltaSeconds, emit);
     resolveDeaths(this.state, emit);

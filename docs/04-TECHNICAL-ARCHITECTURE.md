@@ -164,7 +164,7 @@ Recommended update order per simulation tick:
 1. Apply queued gameplay commands. Pause, resume and speed are session controls handled outside the tick (see the engine spec, section 3).
 2. Update wave scheduler and spawn queue.
 3. Update enemy movement.
-4. Update hero movement, attacks and respawn, then enemy contact attacks against the hero.
+4. Update hero movement, attacks and respawn, then enemy contact attacks against the hero, then boss special attacks.
 5. Update tower target acquisition and attack timers.
 6. Update projectiles.
 7. Resolve damage and status effects.

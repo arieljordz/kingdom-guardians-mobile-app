@@ -4,6 +4,7 @@ export const enemies: EnemyDefinition[] = [
   {
     schemaVersion: 1,
     id: 'goblin',
+    description: 'Fast but fragile. Any tower stops it.',
     name: 'Goblin',
     movementClass: 'ground',
     isBoss: false,
@@ -25,6 +26,7 @@ export const enemies: EnemyDefinition[] = [
   {
     schemaVersion: 1,
     id: 'skeleton',
+    description: 'Cheap and numerous. Area damage works well.',
     name: 'Skeleton',
     movementClass: 'ground',
     isBoss: false,
@@ -46,6 +48,7 @@ export const enemies: EnemyDefinition[] = [
   {
     schemaVersion: 1,
     id: 'orc',
+    description: 'Armor weakens arrows. Use magic.',
     name: 'Orc',
     movementClass: 'ground',
     isBoss: false,
@@ -67,6 +70,7 @@ export const enemies: EnemyDefinition[] = [
   {
     schemaVersion: 1,
     id: 'troll',
+    description: 'Slow with a lot of health. Slow it further and focus fire.',
     name: 'Troll',
     movementClass: 'ground',
     isBoss: false,
@@ -88,6 +92,7 @@ export const enemies: EnemyDefinition[] = [
   {
     schemaVersion: 1,
     id: 'flying-monster',
+    description: 'Ignores the road. Cannons and Sir Aldric cannot reach it.',
     name: 'Flying Monster',
     movementClass: 'air',
     isBoss: false,
@@ -104,6 +109,7 @@ export const enemies: EnemyDefinition[] = [
   {
     schemaVersion: 1,
     id: 'forest-guardian',
+    description: 'Root Slam stops nearby towers. Use Shield Wall during the warning to cancel it.',
     name: 'Forest Guardian',
     movementClass: 'ground',
     isBoss: true,
@@ -116,6 +122,15 @@ export const enemies: EnemyDefinition[] = [
     },
     goldReward: 150,
     leakDamage: 10,
+    special: {
+      name: 'Root Slam',
+      radius: 210,
+      windupSeconds: 2.5,
+      stunSeconds: 2.5,
+      cooldownSeconds: 13,
+      enragedCooldownSeconds: 9,
+      enragedBelowHealthFraction: 0.5,
+    },
     contactAttack: {
       damage: 35,
       cooldownSeconds: 1.8,

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   contentBase,
   MAX_RESISTANCE,
+  fraction,
   movementClassSchema,
   nonNegativeInt,
   positiveInt,
@@ -11,8 +12,22 @@ import {
 
 const resistance = z.number().min(0).max(MAX_RESISTANCE);
 
+/** A warned attack that stops nearby towers from firing. */
+const specialAttackSchema = z.strictObject({
+  name: z.string().min(1),
+  radius: positiveNumber,
+  /** How long the warning shows before the attack lands. */
+  windupSeconds: positiveNumber,
+  stunSeconds: positiveNumber,
+  cooldownSeconds: positiveNumber,
+  enragedCooldownSeconds: positiveNumber,
+  enragedBelowHealthFraction: fraction,
+});
+
 export const enemySchema = z.strictObject({
   ...contentBase,
+  /** Shown in the briefing: what it does and how to counter it. */
+  description: z.string().min(1),
   movementClass: movementClassSchema,
   isBoss: z.boolean(),
   maxHealth: positiveNumber,
@@ -31,6 +46,7 @@ export const enemySchema = z.strictObject({
       range: positiveNumber,
     })
     .optional(),
+  special: specialAttackSchema.optional(),
 });
 
 export type EnemyDefinition = z.infer<typeof enemySchema>;

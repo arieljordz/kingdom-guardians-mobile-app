@@ -29,7 +29,12 @@ export function resolveDeaths(state: GameState, emit: EmitEvent): void {
   for (const enemy of state.enemies.values()) {
     if (enemy.health > 0) continue;
     state.enemies.delete(enemy.id);
-    emit({ type: 'EnemyDefeated', enemyId: enemy.id, goldReward: enemy.goldReward });
+    emit({
+      type: 'EnemyDefeated',
+      enemyId: enemy.id,
+      goldReward: enemy.goldReward,
+      position: enemy.position,
+    });
     state.enemyScore += enemy.goldReward * SCORE_PER_GOLD_REWARD;
     addGold(state, enemy.goldReward, emit);
   }

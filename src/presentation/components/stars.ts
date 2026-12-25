@@ -1,4 +1,4 @@
-const MAX_STARS = 3;
+import { MAX_STARS } from '@/domain/scoring';
 
 /** Filled and empty stars, so the rating never depends on color. */
 export function formatStars(stars: number): string {

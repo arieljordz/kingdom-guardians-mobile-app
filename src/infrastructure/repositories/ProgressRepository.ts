@@ -8,6 +8,8 @@ import {
 } from '@/domain/progression';
 import type { SqlDatabase } from '@/infrastructure/database/SqlDatabase';
 
+import { findPlayerId, getPlayerId } from './player';
+
 const progressRows = z.array(
   z.object({
     level_id: z.string(),
@@ -19,7 +21,6 @@ const progressRows = z.array(
     attempts: z.number(),
   }),
 );
-const idRows = z.array(z.object({ id: z.string().min(1) }));
 
 /** Reads and writes the local player's campaign progress. */
 export class ProgressRepository {
@@ -41,7 +42,7 @@ export class ProgressRepository {
       await this.database.all(
         `SELECT level_id, unlocked, completed, best_stars, best_score, best_lives_remaining, attempts
          FROM level_progress WHERE player_id = ?`,
-        [await this.getPlayerId()],
+        [await getPlayerId(this.database)],
       ),
     );
     return rows.map((row) => ({
@@ -58,7 +59,7 @@ export class ProgressRepository {
   /** Saves the attempt, and after a victory the best result and the next unlock, all or nothing. */
   async saveResult(result: LevelResult): Promise<void> {
     await this.database.transaction(async () => {
-      const playerId = await this.getPlayerId();
+      const playerId = await getPlayerId(this.database);
       const changed =
         result.outcome === 'victory'
           ? await this.saveVictory(playerId, result)
@@ -70,32 +71,22 @@ export class ProgressRepository {
     });
   }
 
-  /** Permanently deletes all local player data and starts over. */
+  /** Permanently deletes progress and starts the campaign over. Settings are kept. */
   async reset(): Promise<void> {
     await this.database.transaction(async () => {
-      await this.database.run('DELETE FROM player_profile');
+      await this.database.run('DELETE FROM level_progress');
+      await this.database.run('DELETE FROM player_statistics');
       await this.ensurePlayer();
     });
   }
 
-  private async getPlayerId(): Promise<string> {
-    const playerId = await this.findPlayerId();
-    if (!playerId) throw new Error('There is no player profile');
-    return playerId;
-  }
-
-  private async findPlayerId(): Promise<string | undefined> {
-    const rows = await this.database.all('SELECT id FROM player_profile ORDER BY rowid LIMIT 1');
-    return idRows.parse(rows)[0]?.id;
-  }
-
   private async ensurePlayer(): Promise<void> {
-    if (!(await this.findPlayerId())) {
+    if (!(await findPlayerId(this.database))) {
       await this.database.run(
         'INSERT INTO player_profile (id) VALUES (lower(hex(randomblob(16))))',
       );
     }
-    const playerId = await this.getPlayerId();
+    const playerId = await getPlayerId(this.database);
     await this.database.run('INSERT OR IGNORE INTO player_settings (player_id) VALUES (?)', [
       playerId,
     ]);

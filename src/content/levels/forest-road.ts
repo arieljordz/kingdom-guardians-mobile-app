@@ -5,6 +5,7 @@ export const forestRoad: LevelDefinition = {
   id: 'forest-road',
   name: 'Forest Road',
   briefing: 'Goblin scouts are testing our borders. Build towers beside the road and stop them.',
+  hasTutorial: true,
   startingGold: 300,
   startingLives: 20,
   sellRefundFraction: 0.6,

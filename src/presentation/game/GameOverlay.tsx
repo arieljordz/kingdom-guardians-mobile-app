@@ -1,9 +1,12 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
+import { updateSettings } from '@/application/settings';
 import { GameButton } from '@/presentation/components/GameButton';
 import { describeStars, formatStars } from '@/presentation/components/stars';
 import { colors, spacing } from '@/presentation/theme/theme';
+
+import { useSettingsStore } from '@/store/settingsStore';
 
 import type { FinishedLevel } from './useSaveResult';
 
@@ -14,6 +17,7 @@ interface PauseOverlayProps {
 }
 
 export function PauseOverlay({ onResume, onRestart, onLeave }: PauseOverlayProps) {
+  const settings = useSettingsStore((state) => state.settings);
   return (
     <Overlay title="Paused">
       <Text style={styles.detail}>The battle is waiting for you.</Text>
@@ -21,6 +25,18 @@ export function PauseOverlay({ onResume, onRestart, onLeave }: PauseOverlayProps
         <GameButton label="Resume" onPress={onResume} />
         <GameButton label="Restart" variant="secondary" onPress={onRestart} />
         <GameButton label="Leave" variant="secondary" onPress={onLeave} />
+      </View>
+      <View style={styles.actions}>
+        <GameButton
+          label={`Music: ${settings.isMusicEnabled ? 'On' : 'Off'}`}
+          variant="secondary"
+          onPress={() => void updateSettings({ isMusicEnabled: !settings.isMusicEnabled })}
+        />
+        <GameButton
+          label={`Sound: ${settings.isSfxEnabled ? 'On' : 'Off'}`}
+          variant="secondary"
+          onPress={() => void updateSettings({ isSfxEnabled: !settings.isSfxEnabled })}
+        />
       </View>
     </Overlay>
   );

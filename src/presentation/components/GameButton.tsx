@@ -1,9 +1,11 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors, MIN_TOUCH_SIZE, spacing } from '@/presentation/theme/theme';
+import { colors, MAX_HUD_FONT_SCALE, MIN_TOUCH_SIZE, spacing } from '@/presentation/theme/theme';
 
 interface GameButtonProps {
   label: string;
+  /** For labels that make no sense when read aloud. */
+  accessibilityLabel?: string;
   onPress: () => void;
   variant?: 'primary' | 'secondary';
   disabled?: boolean;
@@ -11,6 +13,7 @@ interface GameButtonProps {
 
 export function GameButton({
   label,
+  accessibilityLabel,
   onPress,
   variant = 'primary',
   disabled = false,
@@ -19,6 +22,7 @@ export function GameButton({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
@@ -29,7 +33,12 @@ export function GameButton({
         pressed && styles.pressed,
       ]}
     >
-      <Text style={[styles.label, isPrimary && styles.primaryLabel]}>{label}</Text>
+      <Text
+        maxFontSizeMultiplier={MAX_HUD_FONT_SCALE}
+        style={[styles.label, isPrimary && styles.primaryLabel]}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }

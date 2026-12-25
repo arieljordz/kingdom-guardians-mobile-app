@@ -13,8 +13,14 @@ export const colors = {
   padEdge: '#33373D',
   padMark: '#FFFFFF',
   hero: '#2F5DA8',
+  danger: '#FF7A66',
+  dangerFill: 'rgba(255, 90, 70, 0.28)',
+  bannerFill: 'rgba(31, 42, 36, 0.9)',
   rangeFill: 'rgba(255, 255, 255, 0.18)',
 } as const;
 
 export const spacing = { sm: 8, md: 16, lg: 24 } as const;
 export const MIN_TOUCH_SIZE = 48;
+/** Large system text still grows the battle controls, but not beyond the space they have. */
+export const MAX_HUD_FONT_SCALE = 1.3;
+export const MAX_CONTENT_WIDTH = 760;

@@ -3,12 +3,16 @@ import { useCallback, useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 
+import { playEventFeedback } from '@/application/audio';
 import { GameSession } from '@/application/GameSession';
 import type { LevelDefinition } from '@/content/schemas/level';
 import type { LevelResult } from '@/domain/progression';
 import type { GameCommand } from '@/engine/commands';
 
+import { useSettingsStore } from '@/store/settingsStore';
+
 import { createBattlePainter } from './battlePicture';
+import { EffectLayer } from './effects';
 import { isSameHud, toHudState, type HudState } from './hud';
 
 const MS_PER_SECOND = 1000;
@@ -28,7 +32,7 @@ export function useGameSession(
 ): GameSessionView {
   const [session] = useState(() => new GameSession(level));
   const [paintBattle] = useState(createBattlePainter);
-  const [firstPicture] = useState(() => paintBattle(session.getSnapshot()));
+  const [firstPicture] = useState(() => paintBattle(session.getSnapshot(), [], false));
   const battlePicture = useSharedValue(firstPicture);
   const [hud, setHud] = useState(() => toHudState(session.getSnapshot()));
 
@@ -38,12 +42,19 @@ export function useGameSession(
   }, [session]);
 
   useEffect(() => {
+    const effects = new EffectLayer();
     let previousTime: number | null = null;
     let request = requestAnimationFrame(function onFrame(time: number) {
       const delta = previousTime === null ? 0 : (time - previousTime) / MS_PER_SECOND;
       previousTime = time;
-      const snapshot = session.advance(delta);
-      battlePicture.set(paintBattle(snapshot));
+      const { snapshot, events } = session.advance(delta);
+      const { hasReducedEffects } = useSettingsStore.getState().settings;
+      playEventFeedback(events);
+      if (!snapshot.isPaused) {
+        effects.advance(delta);
+        effects.add(events, hasReducedEffects);
+      }
+      battlePicture.set(paintBattle(snapshot, effects.active, hasReducedEffects));
       const result = session.takeResult();
       if (result) onFinished(result);
       const next = toHudState(snapshot);

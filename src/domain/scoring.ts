@@ -1,6 +1,8 @@
 export const SCORE_PER_GOLD_REWARD = 10;
 export const SCORE_PER_LIFE = 100;
 
+export const MAX_STARS = 3;
+
 export type Stars = 0 | 1 | 2 | 3;
 
 export interface StarThresholds {

@@ -137,4 +137,4 @@ After successful completion:
 
 ### 8. Data reset
 
-Provide an explicit reset flow with confirmation. Delete local player data transactionally and re-run first-run initialization. Clearly warn that offline-only progress cannot be recovered after deletion.
+Provide an explicit reset flow with confirmation. Delete progress and statistics transactionally and re-run first-run initialization. Settings are kept, so a player who muted the game stays muted. Clearly warn that offline-only progress cannot be recovered after deletion.

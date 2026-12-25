@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { findLevel, getCampaignOrder, getCatalog } from '@/content';
@@ -9,8 +9,9 @@ import { getNextLevelId } from '@/domain/progression';
 import type { GameCommand } from '@/engine/commands';
 import type { Vec2 } from '@/engine/math/geometry';
 import { GameButton } from '@/presentation/components/GameButton';
-import { colors, MIN_TOUCH_SIZE, spacing } from '@/presentation/theme/theme';
+import { colors, MAX_HUD_FONT_SCALE, MIN_TOUCH_SIZE, spacing } from '@/presentation/theme/theme';
 import { useBattlefieldStore } from '@/store/battlefieldStore';
+import { useProgressStore } from '@/store/progressStore';
 
 import { Battlefield } from './Battlefield';
 import { getBuildOptions } from './buildOptions';
@@ -18,6 +19,8 @@ import { BuildPanel } from './BuildPanel';
 import { PauseOverlay, ResultOverlay } from './GameOverlay';
 import { HeroControls } from './HeroControls';
 import { getStartWaveLabel, type HudState } from './hud';
+import { TipBanner } from './TipBanner';
+import { getBossTip, getTutorialTip, getWavePreview } from './tips';
 import { TowerPanel } from './TowerPanel';
 import { useGameSession } from './useGameSession';
 import { useSaveResult } from './useSaveResult';
@@ -27,16 +30,26 @@ const LOWER_HALF = 0.5;
 
 export function GameScreen({ level }: { level: LevelDefinition }) {
   const [attempt, setAttempt] = useState(1);
+  const isCompleted = useProgressStore((state) => state.levels.get(level.id)?.isCompleted ?? false);
+  const [areTipsHidden, setAreTipsHidden] = useState(!level.hasTutorial || isCompleted);
   return (
     <GameAttempt
       key={`${level.id}-${attempt}`}
       level={level}
+      onHideTips={areTipsHidden ? null : () => setAreTipsHidden(true)}
       onRestart={() => setAttempt((current) => current + 1)}
     />
   );
 }
 
-function GameAttempt({ level, onRestart }: { level: LevelDefinition; onRestart: () => void }) {
+interface GameAttemptProps {
+  level: LevelDefinition;
+  /** Null when tutorial tips are off. */
+  onHideTips: (() => void) | null;
+  onRestart: () => void;
+}
+
+function GameAttempt({ level, onHideTips, onRestart }: GameAttemptProps) {
   const router = useRouter();
   const { finished, save } = useSaveResult();
   const { hud, battlePicture, dispatch } = useGameSession(level, save);
@@ -47,6 +60,13 @@ function GameAttempt({ level, onRestart }: { level: LevelDefinition; onRestart: 
   const selectedPadId = selection?.type === 'pad' ? selection.padId : null;
   const hero = getCatalog().heroes.find(({ id }) => id === level.hero.heroId);
   const startWaveLabel = getStartWaveLabel(hud);
+  const [hasMovedHero, setHasMovedHero] = useState(false);
+  const isWide = useWindowDimensions().width >= WIDE_SCREEN;
+
+  const bossTip = getBossTip(hud);
+  const tutorialTip = onHideTips ? getTutorialTip({ hud, selection, hasMovedHero }) : null;
+  const selectedPad = level.buildPads.find(({ id }) => id === selectedPadId);
+  const isPanelAtTop = selectedPad !== undefined && selectedPad.position.y > LOWER_HALF;
 
   useEffect(() => () => select(null), [select]);
 
@@ -55,6 +75,7 @@ function GameAttempt({ level, onRestart }: { level: LevelDefinition; onRestart: 
   const handleTap = (position: Vec2, padId: string | null) => {
     if (isHeroSelected) {
       dispatch({ type: 'MOVE_HERO', destination: position });
+      setHasMovedHero(true);
       select(null);
       return;
     }
@@ -76,8 +97,18 @@ function GameAttempt({ level, onRestart }: { level: LevelDefinition; onRestart: 
           {selectedPadId !== null && (
             <PadControls level={level} padId={selectedPadId} hud={hud} dispatch={dispatch} />
           )}
+          <TipBanner
+            tip={bossTip ?? tutorialTip}
+            preview={selectedPad ? null : getWavePreview(level, hud)}
+            isUrgent={bossTip !== null}
+            placement={isPanelAtTop ? 'bottom' : 'top'}
+            onHideTips={tutorialTip && !bossTip ? onHideTips : null}
+          />
         </View>
-        <View style={styles.sidebar}>
+        <ScrollView
+          style={[styles.sidebar, isWide && styles.wideSidebar]}
+          contentContainerStyle={styles.sidebarContent}
+        >
           <View style={styles.startWave}>
             {startWaveLabel && (
               <GameButton label={startWaveLabel} onPress={() => dispatch({ type: 'START_WAVE' })} />
@@ -93,7 +124,7 @@ function GameAttempt({ level, onRestart }: { level: LevelDefinition; onRestart: 
               onUseAbility={(abilityId) => dispatch({ type: 'ACTIVATE_HERO_ABILITY', abilityId })}
             />
           )}
-        </View>
+        </ScrollView>
       </View>
       {finished && (
         <ResultOverlay
@@ -133,13 +164,19 @@ function TopBar({ hud, dispatch }: ControlProps) {
         variant="secondary"
         onPress={() => dispatch({ type: 'SET_SPEED', speed: hud.speed === 1 ? 2 : 1 })}
       />
-      <Text style={styles.stat}>
+      <Text maxFontSizeMultiplier={MAX_HUD_FONT_SCALE} style={styles.stat}>
         Wave {hud.waveNumber}/{hud.totalWaves}
       </Text>
-      <Text style={styles.stat}>Enemies {hud.enemiesRemaining}</Text>
+      <Text maxFontSizeMultiplier={MAX_HUD_FONT_SCALE} style={styles.stat}>
+        Enemies {hud.enemiesRemaining}
+      </Text>
       <View style={styles.spacer} />
-      <Text style={styles.stat}>Gold {hud.gold}</Text>
-      <Text style={styles.stat}>Lives {hud.lives}</Text>
+      <Text maxFontSizeMultiplier={MAX_HUD_FONT_SCALE} style={styles.stat}>
+        Gold {hud.gold}
+      </Text>
+      <Text maxFontSizeMultiplier={MAX_HUD_FONT_SCALE} style={styles.stat}>
+        Lives {hud.lives}
+      </Text>
     </View>
   );
 }
@@ -184,6 +221,9 @@ function PadControls({ level, padId, hud, dispatch }: PadControlsProps) {
 }
 
 const SIDEBAR_WIDTH = 104;
+const WIDE_SIDEBAR_WIDTH = 150;
+/** Tablets and other screens with room for larger side controls. */
+const WIDE_SCREEN = 1000;
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
@@ -192,7 +232,13 @@ const styles = StyleSheet.create({
   stat: { color: colors.text, fontSize: 16, fontWeight: '700' },
   main: { flex: 1, flexDirection: 'row' },
   field: { flex: 1 },
-  sidebar: { width: SIDEBAR_WIDTH, gap: spacing.sm, paddingHorizontal: spacing.sm },
+  sidebar: { width: SIDEBAR_WIDTH, flexGrow: 0, flexShrink: 0 },
+  wideSidebar: { width: WIDE_SIDEBAR_WIDTH },
+  sidebarContent: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingBottom: spacing.sm,
+  },
   startWave: { minHeight: MIN_TOUCH_SIZE },
   panel: { position: 'absolute', left: spacing.sm, right: spacing.sm, flexDirection: 'row' },
   panelTop: { top: spacing.sm },

@@ -21,6 +21,10 @@ module.exports = defineConfig([
   prettierConfig,
   { ignores: ['android/*', 'ios/*', 'dist/*', '.expo/*'] },
   {
+    files: ['scripts/**/*.js'],
+    languageOptions: { globals: { __dirname: 'readonly', Buffer: 'readonly' } },
+  },
+  {
     files: ['**/*.{ts,tsx}'],
     rules: { '@typescript-eslint/no-explicit-any': 'error' },
   },

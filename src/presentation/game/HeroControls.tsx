@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import type { HeroDefinition } from '@/content/schemas/hero';
-import { colors, MIN_TOUCH_SIZE, spacing } from '@/presentation/theme/theme';
+import { colors, MAX_HUD_FONT_SCALE, MIN_TOUCH_SIZE, spacing } from '@/presentation/theme/theme';
 
 import type { HudState } from './hud';
 
@@ -86,8 +86,12 @@ function ControlButton({
         pressed && styles.pressed,
       ]}
     >
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.status}>{status}</Text>
+      <Text maxFontSizeMultiplier={MAX_HUD_FONT_SCALE} style={styles.title}>
+        {title}
+      </Text>
+      <Text maxFontSizeMultiplier={MAX_HUD_FONT_SCALE} style={styles.status}>
+        {status}
+      </Text>
     </Pressable>
   );
 }

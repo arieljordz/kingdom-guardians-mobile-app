@@ -5,20 +5,26 @@ type HeroHud = Omit<HeroSnapshot, 'position' | 'destination'>;
 /** The parts of a snapshot shown as text or controls. Excludes anything that changes every frame. */
 export type HudState = Omit<
   GameSnapshot,
-  'enemies' | 'projectiles' | 'boostedTowers' | 'elapsedSeconds' | 'hero'
-> & { readonly hero: HeroHud };
+  'enemies' | 'projectiles' | 'boostedTowers' | 'stunnedTowers' | 'elapsedSeconds' | 'hero'
+> & {
+  readonly hero: HeroHud;
+  /** Name of the boss attack that is about to land. */
+  readonly bossWarning: string | null;
+};
 
 export function toHudState(snapshot: GameSnapshot): HudState {
   const {
-    enemies: _enemies,
+    enemies,
     projectiles: _projectiles,
     boostedTowers: _boostedTowers,
+    stunnedTowers: _stunnedTowers,
     elapsedSeconds: _elapsedSeconds,
     hero,
     ...rest
   } = snapshot;
   return {
     ...rest,
+    bossWarning: enemies.find((enemy) => enemy.warning)?.warning?.name ?? null,
     countdownSeconds: Math.ceil(rest.countdownSeconds),
     hero: {
       definitionId: hero.definitionId,

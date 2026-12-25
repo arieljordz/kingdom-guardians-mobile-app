@@ -41,6 +41,7 @@ export function buildTower(
     cooldownSeconds: 0,
     investedGold: firstTier.cost,
     boost: null,
+    stunnedSeconds: 0,
   });
   emit({ type: 'TowerBuilt', towerId: id, definitionId: definition.id, padId });
 }

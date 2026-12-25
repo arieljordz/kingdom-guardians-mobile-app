@@ -1,3 +1,4 @@
+import type { Vec2 } from './math/geometry';
 import type { BuildProblem } from './systems/buildSystem';
 import type { HeroProblem } from './systems/heroSystem';
 import type { TowerProblem } from './systems/upgradeSystem';
@@ -7,7 +8,12 @@ export type GameEvent =
   | { readonly type: 'WaveCompleted'; readonly waveId: string }
   | { readonly type: 'EnemySpawned'; readonly enemyId: string; readonly definitionId: string }
   | { readonly type: 'EnemyDamaged'; readonly enemyId: string; readonly amount: number }
-  | { readonly type: 'EnemyDefeated'; readonly enemyId: string; readonly goldReward: number }
+  | {
+      readonly type: 'EnemyDefeated';
+      readonly enemyId: string;
+      readonly goldReward: number;
+      readonly position: Vec2;
+    }
   | { readonly type: 'EnemyEscaped'; readonly enemyId: string; readonly leakDamage: number }
   | {
       readonly type: 'TowerBuilt';
@@ -28,9 +34,33 @@ export type GameEvent =
   | { readonly type: 'HeroDamaged'; readonly enemyId: string; readonly health: number }
   | { readonly type: 'HeroDefeated' }
   | { readonly type: 'HeroRespawned' }
-  | { readonly type: 'HeroAbilityActivated'; readonly abilityId: string }
+  | {
+      readonly type: 'HeroAbilityActivated';
+      readonly abilityId: string;
+      readonly position: Vec2;
+      readonly radius: number;
+    }
   | { readonly type: 'HeroRejected'; readonly problem: HeroProblem }
-  | { readonly type: 'TowerFired'; readonly towerId: string; readonly targetId: string }
+  | {
+      readonly type: 'TowerFired';
+      readonly towerId: string;
+      readonly towerDefinitionId: string;
+      readonly targetId: string;
+    }
+  | {
+      readonly type: 'ProjectileHit';
+      readonly towerDefinitionId: string;
+      readonly position: Vec2;
+      readonly areaRadius: number | undefined;
+    }
+  | { readonly type: 'SpecialAttackWarning'; readonly enemyId: string }
+  | { readonly type: 'SpecialAttackInterrupted'; readonly enemyId: string }
+  | {
+      readonly type: 'SpecialAttackStruck';
+      readonly enemyId: string;
+      readonly position: Vec2;
+      readonly radius: number;
+    }
   | { readonly type: 'GoldChanged'; readonly gold: number }
   | { readonly type: 'LifeChanged'; readonly lives: number }
   | { readonly type: 'LevelWon' }

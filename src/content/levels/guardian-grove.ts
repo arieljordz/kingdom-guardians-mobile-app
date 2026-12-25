@@ -6,7 +6,7 @@ export const guardianGrove: LevelDefinition = {
   name: "Guardian's Grove",
   briefing:
     'The Forest Guardian has turned against the kingdom. Hold the last road before the castle.',
-  startingGold: 420,
+  startingGold: 500,
   startingLives: 20,
   sellRefundFraction: 0.6,
   starThresholds: {

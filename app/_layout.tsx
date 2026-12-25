@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { MusicController } from '@/presentation/components/MusicController';
 import { StartupGate } from '@/presentation/components/StartupGate';
 
 export default function RootLayout() {
@@ -10,6 +11,7 @@ export default function RootLayout() {
     <GestureHandlerRootView style={styles.root}>
       <StatusBar hidden />
       <StartupGate>
+        <MusicController />
         <Stack screenOptions={{ headerShown: false }} />
       </StartupGate>
     </GestureHandlerRootView>

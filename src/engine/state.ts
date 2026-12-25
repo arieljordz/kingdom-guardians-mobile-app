@@ -37,6 +37,10 @@ export interface EnemyState {
   /** While above zero, the enemy cannot move or strike the hero. */
   heldSeconds: number;
   contactCooldownSeconds: number;
+  readonly special: EnemyDefinition['special'];
+  specialCooldownSeconds: number;
+  /** Above zero while the special attack's warning is showing. */
+  windupSeconds: number;
 }
 
 export interface HeroState {
@@ -62,6 +66,8 @@ export interface TowerState {
   /** Build and upgrade costs paid so far. */
   investedGold: number;
   boost: { readonly attackSpeedBonus: number; remainingSeconds: number } | null;
+  /** While above zero, the tower cannot fire. */
+  stunnedSeconds: number;
 }
 
 export interface ProjectileState {

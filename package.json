@@ -11,7 +11,8 @@
     "lint": "expo lint",
     "format": "prettier --write app src tests",
     "format:check": "prettier --check app src tests",
-    "test": "jest"
+    "test": "jest",
+    "generate:audio": "node scripts/generate-audio.js"
   },
   "dependencies": {
     "@shopify/react-native-skia": "2.14.0",
@@ -20,6 +21,7 @@
     "expo-audio": "~58.0.12",
     "expo-constants": "~58.0.16",
     "expo-dev-client": "~58.0.23",
+    "expo-haptics": "~58.0.8",
     "expo-linking": "~58.0.18",
     "expo-router": "~58.1.2",
     "expo-sqlite": "~58.0.20",

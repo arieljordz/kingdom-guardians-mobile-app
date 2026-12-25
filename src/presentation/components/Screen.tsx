@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { colors, spacing } from '@/presentation/theme/theme';
+import { colors, MAX_CONTENT_WIDTH, spacing } from '@/presentation/theme/theme';
 
 import { GameButton } from './GameButton';
 
@@ -33,5 +33,12 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
   title: { color: colors.text, fontSize: 28, fontWeight: '800', flexShrink: 1 },
-  content: { gap: spacing.md, paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
+  content: {
+    width: '100%',
+    maxWidth: MAX_CONTENT_WIDTH,
+    alignSelf: 'center',
+    gap: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.lg,
+  },
 });

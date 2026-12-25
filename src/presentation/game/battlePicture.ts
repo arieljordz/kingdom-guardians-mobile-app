@@ -14,6 +14,7 @@ import type { GameSnapshot, HeroSnapshot } from '@/engine/snapshot';
 import { colors } from '@/presentation/theme/theme';
 
 import { TOWER_RADIUS } from './battlefieldLayout';
+import type { Effect } from './effects';
 import { getTowerLook } from './towerLooks';
 
 /** Each enemy has its own shape as well as color, so color is never the only cue. */
@@ -37,7 +38,17 @@ const HERO_RADIUS = 26;
 const HERO_SYMBOL = 'M 0 16 V -16 M -9 6 H 9';
 const DESTINATION_SYMBOL = 'M -12 -12 L 12 12 M -12 12 L 12 -12';
 
-export type BattlePainter = (battle: GameSnapshot) => SkPicture;
+/** How far enemies bounce as they walk. Based on position, so held enemies stand still. */
+const STEP_BOUNCE = { height: 4, strideLength: 11 };
+const STUNNED_SYMBOL = 'M -20 -20 L 20 20 M -20 20 L 20 -20';
+const BURST_DOTS = 7;
+const BURST_DOT_RADIUS = 6;
+
+export type BattlePainter = (
+  battle: GameSnapshot,
+  effects: readonly Effect[],
+  hasReducedEffects: boolean,
+) => SkPicture;
 
 function parsePath(svg: string): SkPath {
   const path = Skia.Path.MakeFromSVGString(svg);
@@ -102,6 +113,38 @@ export function createBattlePainter(): BattlePainter {
   const barBack = fillPaint('#1B1B1B');
   const barFill = fillPaint('#F6F1E1');
 
+  const stunnedSymbol = parsePath(STUNNED_SYMBOL);
+  const dangerLine = strokePaint(colors.danger, 8);
+  const dangerFill = fillPaint(colors.dangerFill);
+  const effectPaints = new Map<string, { fill: SkPaint; line: SkPaint }>();
+  const getEffectPaints = (color: string) => {
+    let paints = effectPaints.get(color);
+    if (!paints) {
+      paints = { fill: fillPaint(color), line: strokePaint(color, 7) };
+      effectPaints.set(color, paints);
+    }
+    return paints;
+  };
+
+  const drawEffect = (canvas: SkCanvas, effect: Effect) => {
+    const progress = Math.min(effect.ageSeconds / effect.durationSeconds, 1);
+    const { fill, line } = getEffectPaints(effect.color);
+    const { x, y } = effect.position;
+    const radius = effect.radius * (0.3 + 0.7 * progress);
+    if (effect.kind === 'ring') {
+      line.setAlphaf(1 - progress);
+      canvas.drawCircle(x, y, radius, line);
+      return;
+    }
+    fill.setAlphaf(1 - progress);
+    for (let dot = 0; dot < BURST_DOTS; dot++) {
+      const angle = (dot / BURST_DOTS) * Math.PI * 2;
+      const dotX = x + Math.cos(angle) * radius;
+      const dotY = y + Math.sin(angle) * radius;
+      canvas.drawCircle(dotX, dotY, BURST_DOT_RADIUS, fill);
+    }
+  };
+
   const drawHealthBar = (canvas: SkCanvas, radius: number, healthFraction: number) => {
     if (healthFraction >= 1) return;
     const { width, height, gap } = HEALTH_BAR;
@@ -127,16 +170,33 @@ export function createBattlePainter(): BattlePainter {
     canvas.restore();
   };
 
-  return ({ enemies, projectiles, hero, boostedTowers }) =>
+  return (
+    { enemies, projectiles, hero, boostedTowers, stunnedTowers },
+    effects,
+    hasReducedEffects,
+  ) =>
     createPicture(
       (canvas) => {
         for (const { x, y } of boostedTowers) {
           canvas.drawCircle(x, y, TOWER_RADIUS + BOOST_RING_GAP, boostRing);
         }
+        for (const { position, warning } of enemies) {
+          if (!warning) continue;
+          canvas.drawCircle(position.x, position.y, warning.radius * warning.progress, dangerFill);
+          canvas.drawCircle(position.x, position.y, warning.radius, dangerLine);
+        }
+        for (const { x, y } of stunnedTowers) {
+          canvas.save();
+          canvas.translate(x, y);
+          canvas.drawPath(stunnedSymbol, dangerLine);
+          canvas.restore();
+        }
         for (const { definitionId, position, healthFraction, isSlowed, isHeld } of enemies) {
           const sprite = sprites.get(definitionId) ?? fallback;
           canvas.save();
-          canvas.translate(position.x, position.y);
+          const stride = (position.x + position.y) / STEP_BOUNCE.strideLength;
+          const bounce = hasReducedEffects ? 0 : Math.abs(Math.sin(stride)) * STEP_BOUNCE.height;
+          canvas.translate(position.x, position.y - bounce);
           canvas.drawPath(sprite.path, sprite.fill);
           canvas.drawPath(sprite.path, outline);
           if (isSlowed) canvas.drawCircle(0, 0, sprite.radius + SLOW_RING_GAP, slowRing);
@@ -157,6 +217,7 @@ export function createBattlePainter(): BattlePainter {
             projectileFill(towerDefinitionId),
           );
         }
+        for (const effect of effects) drawEffect(canvas, effect);
       },
       { width: MAP_WIDTH, height: MAP_HEIGHT },
     );

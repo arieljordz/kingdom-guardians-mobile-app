@@ -5,7 +5,9 @@ import type { GameCommand } from '@/engine/commands';
 import type { GameEvent } from '@/engine/events';
 import { GameEngine } from '@/engine/GameEngine';
 import { FIXED_STEP_SECONDS } from '@/engine/GameLoop';
+import type { EnemyState, GameState } from '@/engine/state';
 import { HERO_MAP_MARGIN } from '@/engine/systems/heroSystem';
+import { updateSpecialAttacks } from '@/engine/systems/specialAttackSystem';
 
 const content = getCatalog();
 const baseLevel = content.levels[0]!;
@@ -294,6 +296,68 @@ describe('Shield Wall', () => {
   });
 });
 
+describe('Root Slam', () => {
+  /** A Guardian with a tower beside its route, and the hero close enough to respond. */
+  const untilWarning = () => {
+    const engine = makeEngine({
+      enemyId: 'forest-guardian',
+      heroAt: { x: 0.2, y: 0.6 },
+      overrides: {
+        buildPads: [
+          // Beside where the first attack lands, so the boss is still in range afterwards.
+          { id: 'pad-a', position: { x: 0.25, y: 0.35 } },
+          { id: 'pad-b', position: { x: 0.9, y: 0.35 } },
+        ],
+      },
+    });
+    send(engine, buildArcher('pad-a'), buildArcher('pad-b'), startWave);
+    const events: GameEvent[] = [];
+    while (ofType(events, 'SpecialAttackWarning').length === 0) {
+      events.push(...run(engine, FIXED_STEP_SECONDS));
+    }
+    return engine;
+  };
+
+  it('warns first, then stops only nearby towers for its duration', () => {
+    const engine = untilWarning();
+    expect(engine.getSnapshot().enemies[0]?.warning).toMatchObject({ name: 'Root Slam' });
+    expect(ofType(run(engine, 2.4), 'SpecialAttackStruck')).toHaveLength(0);
+    expect(ofType(run(engine, 0.2), 'SpecialAttackStruck')).toHaveLength(1);
+    expect(engine.getSnapshot().stunnedTowers).toEqual([{ x: 400, y: 315 }]);
+    expect(ofType(run(engine, 2.2), 'TowerFired')).toHaveLength(0);
+    expect(ofType(run(engine, 0.5), 'TowerFired').length).toBeGreaterThan(0);
+    expect(engine.getSnapshot().stunnedTowers).toEqual([]);
+  });
+
+  it('is cancelled by Shield Wall during the warning', () => {
+    const engine = untilWarning();
+    // Walk to the Guardian first; it is about 300 units along the lane.
+    engine.dispatch({ type: 'MOVE_HERO', destination: { x: 310, y: 480 } });
+    run(engine, 0.5);
+    expect(ofType(send(engine, shieldWall), 'SpecialAttackInterrupted')).toHaveLength(1);
+    expect(ofType(run(engine, 5), 'SpecialAttackStruck')).toHaveLength(0);
+  });
+
+  it('comes more often once the boss is wounded', () => {
+    const special = content.enemies.find(({ id }) => id === 'forest-guardian')!.special!;
+    expect(special.enragedCooldownSeconds).toBeLessThan(special.cooldownSeconds);
+    const enemy = {
+      id: 'boss',
+      health: 40,
+      maxHealth: 100,
+      special,
+      windupSeconds: 0,
+      specialCooldownSeconds: special.cooldownSeconds,
+    } as EnemyState;
+    const state = {
+      enemies: new Map([['boss', enemy]]),
+      towers: new Map(),
+    } as unknown as GameState;
+    updateSpecialAttacks(state, 1, () => undefined);
+    expect(enemy.specialCooldownSeconds).toBe(special.enragedCooldownSeconds - 1);
+  });
+});
+
 describe('Rally', () => {
   it('speeds up nearby towers only, for its duration', () => {
     const engine = makeEngine({ heroAt: { x: 0.5, y: 0.45 } });
@@ -308,7 +372,7 @@ describe('Rally', () => {
 
   it('raises the firing rate by its bonus', () => {
     const shots = (useRally: boolean) => {
-      const engine = makeEngine({ enemyId: 'forest-guardian', heroAt: { x: 0.45, y: 0.3 } });
+      const engine = makeEngine({ enemyId: 'troll', heroAt: { x: 0.45, y: 0.3 } });
       send(engine, buildArcher(), startWave);
       while (ofType(run(engine, FIXED_STEP_SECONDS), 'TowerFired').length === 0);
       if (useRally) send(engine, rally);

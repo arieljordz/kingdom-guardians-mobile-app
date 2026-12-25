@@ -36,6 +36,14 @@ function resolveImpact(state: GameState, projectile: ProjectileState, emit: Emit
             movementClasses: projectile.targets,
           }),
         );
+  if (areaRadius !== undefined || hits[0]) {
+    emit({
+      type: 'ProjectileHit',
+      towerDefinitionId: projectile.towerDefinitionId,
+      position: projectile.destination,
+      areaRadius,
+    });
+  }
   for (const enemy of hits) {
     if (!enemy) continue;
     applyDamage(enemy, projectile.damage, projectile.damageType, emit);

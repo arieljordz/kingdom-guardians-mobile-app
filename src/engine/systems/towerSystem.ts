@@ -34,6 +34,11 @@ export function updateTowers(
     const attackSpeed = 1 + (tower.boost?.attackSpeedBonus ?? 0);
     tower.cooldownSeconds = Math.max(tower.cooldownSeconds - deltaSeconds * attackSpeed, 0);
     updateBoost(tower, deltaSeconds);
+    if (tower.stunnedSeconds > 0) {
+      tower.stunnedSeconds = Math.max(tower.stunnedSeconds - deltaSeconds, 0);
+      if (tower.stunnedSeconds > TIME_EPSILON) continue;
+      tower.stunnedSeconds = 0;
+    }
 
     const target = acquireTarget(state, tower, definition, tier.range);
     tower.targetId = target?.id ?? null;
@@ -55,7 +60,12 @@ export function updateTowers(
       position: tower.position,
     });
     tower.cooldownSeconds = tier.cooldownSeconds;
-    emit({ type: 'TowerFired', towerId: tower.id, targetId: target.id });
+    emit({
+      type: 'TowerFired',
+      towerId: tower.id,
+      towerDefinitionId: definition.id,
+      targetId: target.id,
+    });
   }
 }
 
