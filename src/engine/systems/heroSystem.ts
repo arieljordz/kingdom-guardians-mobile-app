@@ -110,7 +110,7 @@ function attack(state: GameState, plan: LevelPlan, deltaSeconds: number, emit: E
   applyDamage(target, stats.damage, stats.damageType, emit);
 }
 
-/** Enemies strike in passing and never stop. Held or defeated enemies cannot strike. */
+/** Enemies strike in passing and never stop. Held, buried or defeated enemies cannot. */
 function takeContactAttacks(
   state: GameState,
   plan: LevelPlan,
@@ -123,7 +123,7 @@ function takeContactAttacks(
     if (!contactAttack) continue;
     enemy.contactCooldownSeconds = Math.max(enemy.contactCooldownSeconds - deltaSeconds, 0);
     if (enemy.contactCooldownSeconds > TIME_EPSILON) continue;
-    if (enemy.health <= 0 || enemy.heldSeconds > 0) continue;
+    if (enemy.health <= 0 || enemy.heldSeconds > 0 || enemy.isUnderground) continue;
     const range = contactAttack.range;
     if (distanceSquared(enemy.position, hero.position) > range * range) continue;
 

@@ -41,6 +41,28 @@ export interface EnemyState {
   specialCooldownSeconds: number;
   /** Above zero while the special attack's warning is showing. */
   windupSeconds: number;
+  readonly isImmuneToSlow: boolean;
+  readonly burrow: EnemyDefinition['burrow'];
+  /** While underground, nothing can target, hit or hold the enemy, but it keeps walking. */
+  isUnderground: boolean;
+  /** Time until it digs in or comes up again. Unused without `burrow`. */
+  burrowSeconds: number;
+}
+
+/** A place on the map that freezes towers. See `hazards` in the level content. */
+export interface HazardState {
+  readonly id: string;
+  readonly name: string;
+  readonly position: Vec2;
+  readonly radius: number;
+  readonly timing: {
+    readonly cooldownSeconds: number;
+    readonly warningSeconds: number;
+    readonly freezeSeconds: number;
+  };
+  cooldownSeconds: number;
+  /** Above zero while the warning is showing. */
+  windupSeconds: number;
 }
 
 export interface HeroState {
@@ -107,6 +129,7 @@ export interface GameState {
   readonly hero: HeroState;
   readonly towers: Map<string, TowerState>;
   readonly projectiles: Map<string, ProjectileState>;
+  readonly hazards: readonly HazardState[];
   nextEnemyNumber: number;
   nextTowerNumber: number;
   nextProjectileNumber: number;

@@ -10,7 +10,7 @@ import {
 
 import { UNIT_ANCHOR_Y, type Entrance } from './battlefieldLayout';
 import type { SheetGrid } from './battleManifest';
-import type { DecorationKind } from './terrain';
+import type { DecorationKind } from './terrainThemes';
 
 /** Where a picture sits around its position, as shares of its size. */
 export interface Anchor {
@@ -26,7 +26,7 @@ export const ANCHORS = {
   center: { x: 0.5, y: 0.5 },
 } as const satisfies Record<string, Anchor>;
 
-/** Matches the `ground` of each model in scripts/art/models/scenery.js. */
+/** Matches the `ground` of each model in scripts/art/models/scenery.js and lands.js. */
 export const SCENERY_ANCHORS: Record<DecorationKind | Entrance['kind'], Anchor> = {
   tree: { x: 0.49, y: 0.88 },
   pine: { x: 0.49, y: 0.89 },
@@ -40,6 +40,22 @@ export const SCENERY_ANCHORS: Record<DecorationKind | Entrance['kind'], Anchor> 
   banner: { x: 0.45, y: 0.85 },
   fence: { x: 0.48, y: 0.73 },
   cart: { x: 0.51, y: 0.69 },
+  cactus: { x: 0.49, y: 0.85 },
+  palm: { x: 0.48, y: 0.88 },
+  sandstone: { x: 0.46, y: 0.75 },
+  'desert-rock': { x: 0.47, y: 0.74 },
+  'dry-bush': { x: 0.48, y: 0.74 },
+  'dry-grass': { x: 0.48, y: 0.75 },
+  bones: { x: 0.47, y: 0.69 },
+  tent: { x: 0.49, y: 0.69 },
+  'snow-pine': { x: 0.49, y: 0.89 },
+  'snow-rock': { x: 0.47, y: 0.74 },
+  'snow-cliff': { x: 0.46, y: 0.75 },
+  'ice-spikes': { x: 0.48, y: 0.76 },
+  'burnt-tree': { x: 0.48, y: 0.87 },
+  'lava-rock': { x: 0.47, y: 0.74 },
+  'lava-cliff': { x: 0.46, y: 0.75 },
+  'ember-vent': { x: 0.48, y: 0.58 },
   cave: { x: 0.5, y: 0.71 },
   gate: { x: 0.49, y: 0.76 },
 };

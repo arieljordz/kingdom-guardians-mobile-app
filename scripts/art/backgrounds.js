@@ -81,6 +81,20 @@ const STANDING = {
   banner: 1.08,
   fence: 0.4,
   mushrooms: 0.64,
+  cactus: 0.97,
+  palm: 0.93,
+  sandstone: 0.64,
+  'dry-bush': 0.64,
+  bones: 0.42,
+  tent: 0.61,
+  'snow-pine': 1.11,
+  'snow-rock': 0.64,
+  'snow-cliff': 0.64,
+  'ice-spikes': 0.72,
+  'burnt-tree': 0.92,
+  'lava-rock': 0.64,
+  'lava-cliff': 0.64,
+  'ember-vent': 0.4,
 };
 
 /** Plants in rows, the nearest last. */
@@ -259,25 +273,115 @@ function drawVolcano(pen) {
   }
 }
 
+/**
+ * What each campaign map is made of. `border` lists what grows along the edges as
+ * [chance up to, picture, width, extra width], and `middle` a few things beside the river.
+ */
+const MAPS = {
+  forest: {
+    ground: 'grass',
+    patches: ['#A5C95A', '#2F5420'],
+    river: {
+      shadow: '#24401C',
+      bank: '#A98B5C',
+      deep: '#1F6E9E',
+      water: '#3FA3CC',
+      foam: '#BFEAF6',
+    },
+    border: [
+      [0.55, 'pine', 130, 40],
+      [0.86, 'tree', 160, 40],
+      [1, 'cliff', 170, 0],
+    ],
+    middle: [
+      ['cliff', 960, 250, 90],
+      ['bush', 1130, 640, 90],
+      ['flowers', 980, 700, 90],
+    ],
+  },
+  desert: {
+    ground: 'sand',
+    patches: ['#FFE3A6', '#A8713A'],
+    river: {
+      shadow: '#8A5A2E',
+      bank: '#7FA04A',
+      deep: '#1C7F8E',
+      water: '#3FB4B8',
+      foam: '#D2F5EC',
+    },
+    border: [
+      [0.36, 'palm', 160, 30],
+      [0.6, 'cactus', 120, 30],
+      [0.92, 'sandstone', 180, 20],
+      [1, 'tent', 150, 0],
+    ],
+    middle: [
+      ['palm', 950, 300, 130],
+      ['bones', 1180, 670, 110],
+      ['palm', 1150, 330, 110],
+    ],
+  },
+  snow: {
+    ground: 'snow',
+    patches: ['#FFFFFF', '#7E9DB6'],
+    river: {
+      shadow: '#6E8DA6',
+      bank: '#E8F3FA',
+      deep: '#5FA6CE',
+      water: '#A5D8EE',
+      foam: '#FFFFFF',
+    },
+    border: [
+      [0.66, 'snow-pine', 135, 40],
+      [0.88, 'snow-cliff', 175, 0],
+      [1, 'ice-spikes', 110, 20],
+    ],
+    middle: [
+      ['ice-spikes', 960, 260, 90],
+      ['snow-rock', 1150, 660, 90],
+    ],
+  },
+  volcano: {
+    ground: 'ash',
+    patches: ['#8A5A48', '#1C151A'],
+    river: {
+      shadow: '#140D11',
+      bank: '#2A2025',
+      deep: '#B4320F',
+      water: '#FF7A1E',
+      foam: '#FFE08A',
+    },
+    border: [
+      [0.42, 'burnt-tree', 150, 30],
+      [0.88, 'lava-cliff', 175, 20],
+      [1, 'ember-vent', 120, 0],
+    ],
+    middle: [
+      ['ember-vent', 950, 270, 90],
+      ['lava-rock', 1160, 660, 90],
+    ],
+  },
+};
+
 /** Seen from above, with a clear middle for the level markers. */
-function drawCampaignMap(pen, art) {
+function drawCampaignMap(pen, art, { ground, patches, river: colors, border, middle }) {
   const random = createRandom(61);
   for (let y = 0; y < HEIGHT; y += 400) {
-    for (let x = 0; x < WIDTH; x += 400) pen.picture(art.grass, x, y, 400.5);
+    for (let x = 0; x < WIDTH; x += 400) pen.picture(art[ground], x, y, 400.5);
   }
   for (let patch = 0; patch < 30; patch++) {
-    const color = random() > 0.5 ? '#A5C95A' : '#2F5420';
+    const color = patches[random() > 0.5 ? 0 : 1];
     pen.oval(random() * WIDTH, random() * HEIGHT, 90 + random() * 110, 40 + random() * 40, color, {
       alpha: 0.22,
       blur: 26,
     });
   }
   const river = 'M 1010 -20 C 960 160 1120 260 1050 430 C 990 580 1130 700 1080 920';
-  pen.line(river, '#24401C', 96, { alpha: 0.5, blur: 9 });
-  pen.line(river, '#A98B5C', 82);
-  pen.line(river, '#1F6E9E', 64);
-  pen.line(river, '#3FA3CC', 44, { blur: 7 });
-  pen.line(river, '#BFEAF6', 6, { alpha: 0.55, blur: 2 });
+  pen.line(river, colors.shadow, 96, { alpha: 0.5, blur: 9 });
+  pen.line(river, colors.bank, 82);
+  pen.line(river, colors.deep, 64);
+  pen.line(river, colors.water, 44, { blur: 7 });
+  pen.line(river, colors.foam, 6, { alpha: 0.55, blur: 2 });
   const items = [];
   for (let attempt = 0; attempt < 900; attempt++) {
     const x = random() * 1700 - 50;
@@ -286,11 +390,10 @@ function drawCampaignMap(pen, art) {
     if (!isEdge || Math.abs(x - 1050) < 90) continue;
     if (!items.every((item) => Math.hypot(item[1] - x, item[2] - y) > 66)) continue;
     const roll = random();
-    if (roll < 0.55) items.push(['pine', x, y, 130 + random() * 40]);
-    else if (roll < 0.86) items.push(['tree', x, y, 160 + random() * 40]);
-    else items.push(['cliff', x, y, 170]);
+    const [, id, width, extra] = border.find(([chance]) => roll < chance);
+    items.push([id, x, y, extra > 0 ? width + random() * extra : width]);
   }
-  items.push(['cliff', 960, 250, 90], ['bush', 1130, 640, 90], ['flowers', 980, 700, 90]);
+  items.push(...middle);
   plant(pen, art, random, items);
 }
 
@@ -298,12 +401,23 @@ module.exports = function saveBackgrounds({ save, loadPicture, renderPicture }) 
   const art = Object.fromEntries(
     Object.keys(STANDING).map((id) => [id, loadPicture(`scenery/${id}.png`)]),
   );
-  art.grass = loadPicture('scenery/ground/grass.jpg');
-  art.castle = renderPicture(CASTLE);
+  for (const { ground } of Object.values(MAPS)) {
+    art[ground] = loadPicture(`scenery/ground/${ground}.jpg`);
+  }
   const page = { width: WIDTH, height: HEIGHT };
   const card = { ...page, pixelWidth: 640 };
-  save('backgrounds/main-menu/castle.jpg', page, (pen) => drawMainMenu(pen, art));
-  save('backgrounds/enchanted-forest/map.jpg', page, (pen) => drawCampaignMap(pen, art));
+  save('backgrounds/main-menu/castle.jpg', page, (pen) =>
+    // Takes seconds to render, so only when the picture is wanted.
+    drawMainMenu(pen, { ...art, castle: renderPicture(CASTLE) }),
+  );
+  for (const [world, map] of [
+    ['enchanted-forest', MAPS.forest],
+    ['desert-kingdom', MAPS.desert],
+    ['frozen-mountains', MAPS.snow],
+    ['volcanic-fortress', MAPS.volcano],
+  ]) {
+    save(`backgrounds/${world}/map.jpg`, page, (pen) => drawCampaignMap(pen, art, map));
+  }
   save('backgrounds/enchanted-forest/card.jpg', card, (pen) => drawForest(pen, art));
   save('backgrounds/desert-kingdom/card.jpg', card, drawDesert);
   save('backgrounds/frozen-mountains/card.jpg', card, drawMountains);

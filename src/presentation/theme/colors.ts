@@ -70,12 +70,6 @@ export const colors = {
     glow: 'rgba(255, 196, 64, 0.85)',
   },
   battlefield: {
-    grass: '#5F8A36',
-    sunlight: '#B9D46A',
-    shade: '#26441A',
-    roadEdge: '#5B4425',
-    road: '#C79F68',
-    roadLight: '#EED3A0',
     outline: '#1B1B1B',
     health: '#E8463A',
     arrow: '#F6EBCF',
@@ -87,6 +81,47 @@ export const colors = {
     boost: '#F2C14E',
     slow: '#9FE3FF',
     dust: '#EADBB8',
+    /** Where freezing weather strikes. */
+    frost: '#5CC4F2',
+    frostFill: 'rgba(120, 205, 245, 0.36)',
+    /** Earth pushed up by something that digs. */
+    mound: '#5E3B20',
+    moundLight: '#9A6A3C',
+    /** The ground and the roads of each world, below their pictures. */
+    terrain: {
+      forest: {
+        ground: '#5F8A36',
+        sunlight: '#B9D46A',
+        shade: '#26441A',
+        roadEdge: '#5B4425',
+        road: '#C79F68',
+        roadLight: '#EED3A0',
+      },
+      desert: {
+        ground: '#E0B473',
+        sunlight: '#FFEBB8',
+        shade: '#9A6431',
+        roadEdge: '#6B3F20',
+        road: '#A66E42',
+        roadLight: '#D9A673',
+      },
+      snow: {
+        ground: '#DCE9F2',
+        sunlight: '#FFFFFF',
+        shade: '#6B8BA6',
+        roadEdge: '#4F5660',
+        road: '#8E8680',
+        roadLight: '#C4BFBB',
+      },
+      volcano: {
+        ground: '#473D43',
+        sunlight: '#8A5A48',
+        shade: '#160F13',
+        roadEdge: '#251C20',
+        road: '#A08978',
+        roadLight: '#D0B8A2',
+      },
+    },
   },
   /** Shots and hits, by tower ID. The towers themselves are pictures. */
   towers: {

@@ -93,10 +93,13 @@ describe('battle layout', () => {
     expect(createBattleLayout({ width: 0, height: 0 }, noInsets, rows)).toBeNull();
   });
 
-  it('leaves room above the road for the head and health bar of a boss', () => {
-    const level = levels.find(({ id }) => id === 'guardian-grove')!;
+  it.each([
+    ['guardian-grove', 170],
+    ['dragons-throne', 185],
+  ])('leaves room above the road for the head and health bar of the boss: %s', (id, room) => {
+    const level = levels.find((candidate) => candidate.id === id)!;
     const roadTop = Math.min(...getRoadPoints(level).flatMap((road) => road.map(({ y }) => y)));
-    expect(roadTop - getContentRows(level).top).toBeGreaterThan(170);
+    expect(roadTop - getContentRows(level).top).toBeGreaterThan(room);
   });
 });
 

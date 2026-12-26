@@ -4,6 +4,7 @@ export const forestRoad: LevelDefinition = {
   schemaVersion: 1,
   id: 'forest-road',
   name: 'Forest Road',
+  terrain: 'forest',
   briefing: 'Goblin scouts are testing our borders. Build towers beside the road and stop them.',
   strategy:
     'Build near the bends, where goblins stay in range longer. Two Archers and an upgrade go a long way.',

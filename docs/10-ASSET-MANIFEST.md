@@ -17,7 +17,7 @@ A picture's key in the manifest is its path in `assets/` without the extension.
 | Hero | `heroes/<hero-id>/unit.png` |
 | Hero animation | `heroes/<hero-id>/unit-walk.webp`, `unit-attack.webp` |
 | Enemy | `enemies/<enemy-id>.png` |
-| Enemy animation | `enemies/<enemy-id>-walk.png`, `<enemy-id>-defeat.webp` |
+| Enemy animation | `enemies/<enemy-id>-walk.webp` (`.png` in World 1), `<enemy-id>-defeat.webp` |
 | Projectile | `projectiles/<name>.png` |
 | Effect | `effects/<name>.webp` |
 
@@ -41,7 +41,7 @@ A picture's key in the manifest is its path in `assets/` without the extension.
 | Archer attack | 6 | 48: one row for each of 8 directions | Simulation clock, 0.5 s |
 | Cannon attack | 4 | 32: one row for each of 8 directions | Simulation clock, 0.5 s |
 | Mage and frost attack | 6 | 6 | Simulation clock, 0.5 s |
-| Enemy defeat | 4 | 8 | Effect age, 0.7 s, or 1.2 s for the boss |
+| Enemy defeat | 4 | 8 | Effect age, 0.7 s, or 1.2 s for a boss |
 | Arrow and magic hit | 3 | 6 | Effect age |
 | Other effects | 4 | 8 | Effect age |
 
@@ -55,7 +55,7 @@ Animations never affect the simulation. `BattleActions` starts them from engine 
 
 ### 4. Loading, caching and fallbacks
 
-`battleArt.ts` loads the whole manifest before the first battle and keeps it for later ones. A picture that cannot be read is logged and left out, and the next battle tries it again. The error screen only appears when nothing could be loaded.
+`battleArt.ts` loads the pictures a level needs before its battle: all towers, the hero and the effects, but only the enemies and the terrain of that level. The next battle reuses what it shares and drops the rest, so the number of worlds does not raise the memory use. A picture that cannot be read is logged and left out, and the next battle tries it again. The error screen only appears when nothing could be loaded.
 
 | Missing picture | Shown instead |
 |---|---|
@@ -74,16 +74,16 @@ Animations never affect the simulation. `BattleActions` starts them from engine 
 
 | Part | Still | Animated |
 |---|---|---|
-| Enchanted Forest battlefield | Done | Not planned |
+| Battlefields of all four worlds | Done | Not planned |
 | Archer tower | Done | Turns and shoots at levels 1 and 2. The roof hides the archer at level 3. |
 | Mage and frost towers | Done | Flash when they fire |
 | Cannon tower | Done | Turns, recoils and smokes |
 | Shots and hits of every tower | Done | Done |
 | Sir Aldric | Done | Walks and strikes |
-| All six enemies | Done | Walk and defeat |
-| Shield Wall, Rally, Root Slam, build and upgrade | - | Done |
+| All 14 enemies | Done | Walk and defeat |
+| Shield Wall, Rally, Root Slam, Fire Breath, build and upgrade | - | Done |
 
-Health bars, range rings, selection rings and the marks of slowed, held, boosted and stunned units stay drawn shapes, and so does the boss warning area, because they carry information.
+Health bars, range rings, selection rings and the marks of slowed, held, boosted and stunned units stay drawn shapes, and so do the boss warning area, the circles of freezing weather and the heap of earth above a burrowed enemy, because they carry information.
 
 ### 6. Adding a picture
 

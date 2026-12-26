@@ -31,6 +31,14 @@ const ENEMY_WIDTHS: Record<string, number> = {
   troll: 164,
   'flying-monster': 132,
   'forest-guardian': 236,
+  jackal: 116,
+  'sand-raider': 120,
+  burrower: 132,
+  'ice-golem': 166,
+  'frost-wyvern': 138,
+  'fire-imp': 112,
+  'magma-brute': 170,
+  dragon: 250,
 };
 const DEFAULT_ENEMY_WIDTH = 112;
 /** Map units a unit covers in one cycle: two steps, or one wing beat. */
@@ -41,6 +49,14 @@ const STRIDES: Record<string, number> = {
   troll: 64,
   'flying-monster': 52,
   'forest-guardian': 71,
+  jackal: 45,
+  'sand-raider': 57,
+  burrower: 28,
+  'ice-golem': 55,
+  'frost-wyvern': 56,
+  'fire-imp': 50,
+  'magma-brute': 60,
+  dragon: 78,
   'sir-aldric': 94,
 };
 const DEFAULT_STRIDE = 48;

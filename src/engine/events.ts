@@ -64,6 +64,14 @@ export type GameEvent =
   | {
       readonly type: 'SpecialAttackStruck';
       readonly enemyId: string;
+      readonly definitionId: string;
+      readonly position: Vec2;
+      readonly radius: number;
+    }
+  | { readonly type: 'HazardWarning'; readonly hazardId: string }
+  | {
+      readonly type: 'HazardStruck';
+      readonly hazardId: string;
       readonly position: Vec2;
       readonly radius: number;
     }

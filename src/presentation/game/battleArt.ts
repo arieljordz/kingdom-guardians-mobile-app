@@ -1,7 +1,10 @@
 import { loadData, Skia, type SkImage } from '@shopify/react-native-skia';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import type { LevelDefinition } from '@/content/schemas/level';
 
 import { battleManifest, type BattleAsset } from './battleManifest';
+import { TERRAIN_THEMES, THEMED_SCENERY } from './terrainThemes';
 
 /**
  * The battlefield's pictures by manifest key, ready for Skia. A picture that could not be read is
@@ -36,19 +39,44 @@ export async function loadBattleArt(
   return art;
 }
 
-let cachedArt: BattleArt = new Map();
-const isComplete = () => cachedArt.size === battleManifest.size;
+/**
+ * The pictures one level needs. Those of the enemies and the scenery it does not have would only
+ * take memory, which small phones are short of.
+ */
+export function createLevelManifest(level: LevelDefinition): ReadonlyMap<string, BattleAsset> {
+  const { ground, road, scenery } = TERRAIN_THEMES[level.terrain];
+  const textures = new Set([ground, road]);
+  const enemies = new Set(
+    level.waves.flatMap(({ groups }) => groups.map((group) => group.enemyId)),
+  );
+  const isNeeded = (key: string) => {
+    const [folder, ...rest] = key.split('/');
+    const name = rest.join('/');
+    if (folder === 'enemies') return enemies.has(name.replace(/-(walk|defeat)$/, ''));
+    if (folder !== 'scenery') return true;
+    if (name.startsWith('ground/')) return textures.has(name.slice('ground/'.length));
+    return !THEMED_SCENERY.has(name) || scenery.has(name);
+  };
+  return new Map(Array.from(battleManifest).filter(([key]) => isNeeded(key)));
+}
 
-/** Loads the art once and keeps it for later battles, which also try missing pictures again. */
-export function useBattleArt() {
-  const [art, setArt] = useState(() => (isComplete() ? cachedArt : null));
+/** What the last battle used. */
+let cachedArt: BattleArt = new Map();
+const isLoaded = (manifest: ReadonlyMap<string, BattleAsset>) =>
+  Array.from(manifest.keys()).every((key) => cachedArt.has(key));
+
+/** Loads what the level needs. The next battle reuses it and tries missing pictures again. */
+export function useBattleArt(level: LevelDefinition) {
+  const manifest = useMemo(() => createLevelManifest(level), [level]);
+  const [art, setArt] = useState(() => (isLoaded(manifest) ? cachedArt : null));
   const [hasFailed, setHasFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    if (isComplete()) return;
+    if (isLoaded(manifest)) return;
     let isCurrent = true;
-    loadBattleArt(cachedArt).then(
+    const known = new Map(Array.from(cachedArt).filter(([key]) => manifest.has(key)));
+    loadBattleArt(known, manifest).then(
       (loaded) => {
         cachedArt = loaded;
         if (isCurrent) setArt(loaded);
@@ -61,7 +89,7 @@ export function useBattleArt() {
     return () => {
       isCurrent = false;
     };
-  }, [attempt]);
+  }, [attempt, manifest]);
 
   const retry = useCallback(() => {
     setHasFailed(false);

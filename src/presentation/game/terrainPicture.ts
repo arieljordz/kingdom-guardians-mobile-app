@@ -22,6 +22,7 @@ import type { BattleArt } from './battleArt';
 import { layoutEntrances, layoutRoads, ROAD_WIDTH } from './battlefieldLayout';
 import { createSprite, drawSpriteAt, SCENERY_ANCHORS } from './sprites';
 import { scatterDecorations, type Decoration } from './terrain';
+import { TERRAIN_THEMES } from './terrainThemes';
 
 interface MapArea {
   readonly left: number;
@@ -60,15 +61,19 @@ function createSoftPaint(color: string, blur: number, alpha: number): SkPaint {
   return paint;
 }
 
-function drawGrass(canvas: SkCanvas, art: BattleArt, area: MapArea): void {
+function drawGround(
+  canvas: SkCanvas,
+  art: BattleArt,
+  { terrain }: LevelDefinition,
+  area: MapArea,
+): void {
+  const { ground, sunlight, shade: shadeColor } = colors.battlefield.terrain[terrain];
   const { left, top, right, bottom } = area;
   const all = Skia.XYWHRect(left, top, right - left, bottom - top);
-  canvas.drawRect(
-    all,
-    createTexturePaint(art.get('scenery/ground/grass'), colors.battlefield.grass),
-  );
-  const sun = createSoftPaint(colors.battlefield.sunlight, 40, 0.2);
-  const shade = createSoftPaint(colors.battlefield.shade, 40, 0.26);
+  const texture = art.get(`scenery/ground/${TERRAIN_THEMES[terrain].ground}`);
+  canvas.drawRect(all, createTexturePaint(texture, ground));
+  const sun = createSoftPaint(sunlight, 40, 0.2);
+  const shade = createSoftPaint(shadeColor, 40, 0.26);
   let row = 0;
   for (let y = top; y < bottom + PATCH_SPACING; y += PATCH_SPACING / 2) {
     row++;
@@ -82,12 +87,13 @@ function drawGrass(canvas: SkCanvas, art: BattleArt, area: MapArea): void {
 
 function drawRoads(canvas: SkCanvas, art: BattleArt, level: LevelDefinition): void {
   const roads = layoutRoads(level).flatMap((svg) => Skia.Path.MakeFromSVGString(svg) ?? []);
-  const { road: roadColor, roadEdge, roadLight, shade } = colors.battlefield;
+  const { road: roadColor, roadEdge, roadLight, shade } = colors.battlefield.terrain[level.terrain];
+  const texture = art.get(`scenery/ground/${TERRAIN_THEMES[level.terrain].road}`);
   // Each layer covers every road, so crossings look like one road.
   const layers: [SkPaint, number][] = [
     [createSoftPaint(shade, 9, 0.7), ROAD_WIDTH + 22],
     [createSoftPaint(roadEdge, 2, 0.9), ROAD_WIDTH + 9],
-    [createTexturePaint(art.get('scenery/ground/dirt'), roadColor), ROAD_WIDTH + 2],
+    [createTexturePaint(texture, roadColor), ROAD_WIDTH + 2],
     [createSoftPaint(roadLight, 10, 0.4), ROAD_WIDTH * 0.42],
   ];
   const wobble = Skia.PathEffect.MakeDiscrete(ROAD_WOBBLE.length, ROAD_WOBBLE.size, 0);
@@ -138,7 +144,7 @@ export function createTerrainPicture(
 
   return createPicture(
     (canvas) => {
-      drawGrass(canvas, art, area);
+      drawGround(canvas, art, level, area);
       drawRoads(canvas, art, level);
       for (const { kind, position, width } of scatterDecorations(level).filter(isVisible)) {
         const image = art.get(`scenery/${kind}`);

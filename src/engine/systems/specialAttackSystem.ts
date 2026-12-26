@@ -51,6 +51,7 @@ function strike(
   emit({
     type: 'SpecialAttackStruck',
     enemyId: enemy.id,
+    definitionId: enemy.definitionId,
     position: enemy.position,
     radius: special.radius,
   });

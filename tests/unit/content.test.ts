@@ -33,13 +33,41 @@ describe('bundled content', () => {
     }
   });
 
-  it('has the MVP roster', () => {
+  it('has the whole roster', () => {
     const { towers, enemies, heroes } = getCatalog();
     expect(towers.map((tower) => tower.id)).toEqual(['archer', 'mage', 'cannon', 'frost']);
-    expect(enemies.filter((enemy) => !enemy.isBoss)).toHaveLength(5);
-    expect(enemies.filter((enemy) => enemy.isBoss)).toHaveLength(1);
+    expect(enemies.filter((enemy) => !enemy.isBoss)).toHaveLength(12);
+    expect(enemies.filter((enemy) => enemy.isBoss)).toHaveLength(2);
     expect(heroes).toHaveLength(1);
     expect(heroes[0]?.abilities).toHaveLength(2);
+  });
+
+  it('has four worlds of five levels, and every enemy fights in one of them', () => {
+    const { worlds, levels, enemies } = getCatalog();
+    expect(worlds.map(({ levelIds }) => levelIds.length)).toEqual([5, 5, 5, 5]);
+    const used = levels.flatMap(({ waves }) => waves.flatMap(({ groups }) => groups));
+    const usedIds = new Set(used.map(({ enemyId }) => enemyId));
+    expect(enemies.filter(({ id }) => !usedIds.has(id))).toEqual([]);
+  });
+
+  it('gives each world its own terrain', () => {
+    const terrains = getCatalog().worlds.map((world) => [
+      ...new Set(getWorldLevels(world).map(({ terrain }) => terrain)),
+    ]);
+    expect(terrains).toEqual([['forest'], ['desert'], ['snow'], ['volcano']]);
+  });
+
+  it('puts some pads outside the reach of all freezing weather', () => {
+    for (const { hazards = [], buildPads } of getCatalog().levels) {
+      if (hazards.length === 0) continue;
+      const isSafe = (pad: (typeof buildPads)[number]) =>
+        hazards.every(({ position, radius }) => {
+          const [a, b] = [normalizedToMap(pad.position), normalizedToMap(position)];
+          return Math.hypot(a.x - b.x, a.y - b.y) > radius;
+        });
+      expect(buildPads.filter(isSafe).length).toBeGreaterThanOrEqual(2);
+      expect(buildPads.filter((pad) => !isSafe(pad)).length).toBeGreaterThanOrEqual(2);
+    }
   });
 
   it('lets every tower except the cannon hit air units', () => {
@@ -102,6 +130,14 @@ describe('content validation', () => {
       'a repeated waypoint',
       (c) => (c.levels[0]!.paths[0]!.waypoints[1] = { x: 0, y: 0.25 }),
       /repeats a waypoint/,
+    ],
+    [
+      'a duplicate hazard ID',
+      (c) => {
+        const { hazards } = c.levels.find(({ id }) => id === 'frozen-lake')!;
+        hazards![1]!.id = hazards![0]!.id;
+      },
+      /duplicate hazard/,
     ],
     ['negative health', (c) => (c.enemies[0]!.maxHealth = -1), /maxHealth/],
     ['a negative cost', (c) => (c.towers[0]!.tiers[0]!.cost = -5), /cost/],

@@ -4,6 +4,7 @@ export const millCrossing: LevelDefinition = {
   schemaVersion: 1,
   id: 'mill-crossing',
   name: 'Mill Crossing',
+  terrain: 'forest',
   briefing:
     'Armored orcs are marching on the mill. Arrows barely scratch them, but magic cuts through.',
   strategy: 'Put a Mage where the road turns, and let Archers finish the lighter goblins.',

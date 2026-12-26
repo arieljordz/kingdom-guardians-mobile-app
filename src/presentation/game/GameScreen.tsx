@@ -33,7 +33,7 @@ export function GameScreen({ level }: { level: LevelDefinition }) {
   const [attempt, setAttempt] = useState(1);
   const isCompleted = useProgressStore((state) => state.levels.get(level.id)?.isCompleted ?? false);
   const [areTipsHidden, setAreTipsHidden] = useState(!level.hasTutorial || isCompleted);
-  const { art, hasFailed, retry } = useBattleArt();
+  const { art, hasFailed, retry } = useBattleArt(level);
 
   if (!art) {
     return (
@@ -164,7 +164,10 @@ function GameAttempt({ level, art, onHideTips, onRestart }: GameAttemptProps) {
   );
 
   return (
-    <View style={styles.root} onLayout={handleLayout}>
+    <View
+      style={[styles.root, { backgroundColor: colors.battlefield.terrain[level.terrain].ground }]}
+      onLayout={handleLayout}
+    >
       {!isPaused && !isFinished && <KeepScreenOn />}
       {layout && (
         <>
@@ -229,7 +232,7 @@ function KeepScreenOn() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.battlefield.grass },
+  root: { flex: 1 },
   center: {
     alignItems: 'center',
     justifyContent: 'center',

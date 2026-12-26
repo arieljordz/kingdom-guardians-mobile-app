@@ -13,12 +13,22 @@ export interface EnemySnapshot {
   readonly healthFraction: number;
   readonly isSlowed: boolean;
   readonly isHeld: boolean;
+  readonly isUnderground: boolean;
   /** Set while a special attack's warning is showing. Progress runs from 0 to 1. */
   readonly warning: {
     readonly name: string;
     readonly radius: number;
     readonly progress: number;
   } | null;
+}
+
+export interface HazardSnapshot {
+  readonly id: string;
+  readonly name: string;
+  readonly position: Vec2;
+  readonly radius: number;
+  /** Runs from 0 to 1 while the warning is showing. Null in between. */
+  readonly warningProgress: number | null;
 }
 
 export interface HeroSnapshot {
@@ -83,6 +93,7 @@ export interface GameSnapshot {
   readonly stunnedTowers: readonly Vec2[];
   readonly enemies: readonly EnemySnapshot[];
   readonly projectiles: readonly ProjectileSnapshot[];
+  readonly hazards: readonly HazardSnapshot[];
 }
 
 export function createTowerSnapshots(state: GameState, plan: LevelPlan): TowerSnapshot[] {
@@ -157,6 +168,7 @@ export function createSnapshot(
       healthFraction: enemy.health / enemy.maxHealth,
       isSlowed: enemy.slow !== null,
       isHeld: enemy.heldSeconds > 0,
+      isUnderground: enemy.isUnderground,
       warning:
         enemy.special && enemy.windupSeconds > 0
           ? {
@@ -170,6 +182,13 @@ export function createSnapshot(
       id: projectile.id,
       towerDefinitionId: projectile.towerDefinitionId,
       position: projectile.position,
+    })),
+    hazards: state.hazards.map(({ id, name, position, radius, timing, windupSeconds }) => ({
+      id,
+      name,
+      position,
+      radius,
+      warningProgress: windupSeconds > 0 ? 1 - windupSeconds / timing.warningSeconds : null,
     })),
   };
 }

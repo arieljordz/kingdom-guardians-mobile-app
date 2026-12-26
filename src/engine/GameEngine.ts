@@ -11,8 +11,10 @@ import {
 } from './snapshot';
 import { isOver, type GameSpeed, type GameState } from './state';
 import { activateAbility } from './systems/abilitySystem';
+import { updateBurrowing } from './systems/burrowSystem';
 import { buildTower } from './systems/buildSystem';
 import { resolveDeaths } from './systems/damageSystem';
+import { createHazardStates, updateHazards } from './systems/hazardSystem';
 import { createHeroState, moveHero, updateHero } from './systems/heroSystem';
 import { moveEnemies, resolveEscapes } from './systems/movementSystem';
 import { resolveOutcome } from './systems/outcomeSystem';
@@ -51,6 +53,7 @@ export class GameEngine {
       hero: createHeroState(this.plan.hero),
       towers: new Map(),
       projectiles: new Map(),
+      hazards: createHazardStates(this.plan.hazards),
       nextEnemyNumber: 1,
       nextTowerNumber: 1,
       nextProjectileNumber: 1,
@@ -94,8 +97,10 @@ export class GameEngine {
     if (this.state.phase === 'playing') this.state.elapsedSeconds += deltaSeconds;
     updateWaves(this.state, this.plan, deltaSeconds, emit);
     moveEnemies(this.state, this.plan, deltaSeconds);
+    updateBurrowing(this.state, deltaSeconds);
     updateHero(this.state, this.plan, deltaSeconds, emit);
     updateSpecialAttacks(this.state, deltaSeconds, emit);
+    updateHazards(this.state, deltaSeconds, emit);
     updateTowers(this.state, this.plan, deltaSeconds, emit);
     updateProjectiles(this.state, deltaSeconds, emit);
     resolveDeaths(this.state, emit);

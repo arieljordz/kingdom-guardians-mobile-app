@@ -13,7 +13,7 @@ import { HeroBadge } from './HeroBadge';
 import type { HudState } from './hud';
 import { StartWaveControl } from './StartWaveControl';
 import { TipBanner } from './TipBanner';
-import { getBossTip, getTutorialTip } from './tips';
+import { getTutorialTip, getWarningTip } from './tips';
 import { TopStatusBar } from './TopStatusBar';
 import { TowerBuildBar } from './TowerBuildBar';
 import { TowerInfoPanel } from './TowerInfoPanel';
@@ -51,9 +51,9 @@ export function GameHUD({
       : undefined;
   const tower = hud.towers.find(({ padId }) => padId === selectedPad?.id);
   const definition = towers.find(({ id }) => id === tower?.definitionId);
-  const bossTip = getBossTip(hud);
+  const warningTip = getWarningTip(hud);
   const tutorialTip = hasTips ? getTutorialTip({ hud, selection, hasMovedHero }) : null;
-  const tip = bossTip ?? tutorialTip;
+  const tip = warningTip ?? tutorialTip;
   const { controlSize, hudScale } = layout;
 
   return (
@@ -101,7 +101,7 @@ export function GameHUD({
             tip && (
               <TipBanner
                 tip={tip}
-                isUrgent={bossTip !== null}
+                isUrgent={warningTip !== null}
                 maxLines={layout.statusPlace === 'side' ? 7 : 2}
               />
             )

@@ -10,7 +10,7 @@ import { getCatalog } from '@/content';
 import type { GameEvent } from '@/engine/events';
 import type { GameSnapshot } from '@/engine/snapshot';
 import { BattleActions, getDirection } from '@/presentation/game/battleActions';
-import { loadBattleArt, type BattleArt } from '@/presentation/game/battleArt';
+import { createLevelManifest, loadBattleArt, type BattleArt } from '@/presentation/game/battleArt';
 import { getShotAngle, getShotHeight } from '@/presentation/game/battlefieldLayout';
 import {
   battleManifest,
@@ -24,6 +24,7 @@ import {
 import { createBattlePainter } from '@/presentation/game/battlePicture';
 import { createEffect, EffectLayer, type Effect } from '@/presentation/game/effects';
 import { getTowerImage } from '@/presentation/game/spriteSet';
+import { scatterDecorations } from '@/presentation/game/terrain';
 
 const ASSETS = join(__dirname, '../../assets');
 const { towers: allTowers, enemies: allEnemies, heroes, levels } = getCatalog();
@@ -134,6 +135,28 @@ describe('loading the art', () => {
   });
 });
 
+describe('the pictures of a level', () => {
+  it('cover its terrain and enemies and leave out the other worlds', () => {
+    for (const { waves, ...rest } of levels) {
+      const manifest = createLevelManifest({ ...rest, waves });
+      for (const { enemyId } of waves.flatMap(({ groups }) => groups)) {
+        for (const suffix of ['', '-walk', '-defeat']) {
+          expect(manifest.has(`enemies/${enemyId}${suffix}`)).toBe(true);
+        }
+      }
+      for (const { kind } of scatterDecorations({ ...rest, waves })) {
+        expect(manifest.has(`scenery/${kind}`)).toBe(true);
+      }
+      expect(Array.from(manifest.keys()).filter((key) => key.includes('/ground/'))).toHaveLength(2);
+      for (const key of ['scenery/pad', 'scenery/gate', 'towers/mage/level-1', 'effects/rally']) {
+        expect(manifest.has(key)).toBe(true);
+      }
+    }
+    expect(createLevelManifest(level).has('enemies/dragon')).toBe(false);
+    expect(createLevelManifest(level).has('scenery/cactus')).toBe(false);
+  });
+});
+
 describe('attack animations', () => {
   const start = new GameSession(level).getSnapshot();
   const enemy = {
@@ -142,6 +165,7 @@ describe('attack animations', () => {
     healthFraction: 1,
     isSlowed: false,
     isHeld: false,
+    isUnderground: false,
     warning: null,
   };
   const { position: heroPosition } = start.hero;
@@ -306,6 +330,46 @@ describe('battle painter', () => {
     expect(getTowerImage(withoutSheet, 'cannon', 1)).toBe(withoutSheet.get(key));
   });
 
+  it('shows a heap of earth for a burrowed enemy and the edge of freezing weather', () => {
+    const start = new GameSession(level).getSnapshot();
+    const enemy: GameSnapshot['enemies'][number] = {
+      id: 'e',
+      definitionId: 'burrower',
+      position: { x: 1000, y: 600 },
+      healthFraction: 0.5,
+      isSlowed: false,
+      isHeld: false,
+      isUnderground: false,
+      warning: null,
+    };
+    const hazard: GameSnapshot['hazards'][number] = {
+      id: 'gale',
+      name: 'Icy Gale',
+      position: { x: 500, y: 500 },
+      radius: 200,
+      warningProgress: null,
+    };
+    const draw = (change: Partial<GameSnapshot>) => {
+      const paint = createBattlePainter(new Map(), new BattleActions());
+      const options = { hasReducedEffects: true, isHeroSelected: false };
+      const surface = Skia.Surface.Make(400, 225)!;
+      surface.getCanvas().scale(0.25, 0.25);
+      surface.getCanvas().drawPicture(paint({ ...start, ...change }, [], options));
+      return surface.makeImageSnapshot().readPixels() as Uint8Array;
+    };
+    const none = countPainted(draw({}));
+    const above = draw({ enemies: [enemy] });
+    const below = draw({ enemies: [{ ...enemy, isUnderground: true }] });
+    expect(countPainted(below)).toBeGreaterThan(none);
+    expect(below).not.toEqual(above);
+    const idle = countPainted(draw({ hazards: [hazard] }));
+    expect(idle).toBeGreaterThan(none);
+    // The warning fills the circle while it grows.
+    expect(countPainted(draw({ hazards: [{ ...hazard, warningProgress: 0.8 }] }))).toBeGreaterThan(
+      idle * 2,
+    );
+  });
+
   it('keeps still pictures with reduced effects', () => {
     const art = readArt();
     expect(play(art, 2, true)).not.toEqual(play(art, 2));
@@ -320,13 +384,20 @@ describe('animated effects', () => {
       false,
     );
 
-  const slam: GameEvent = { type: 'SpecialAttackStruck', enemyId: 'e', position, radius: 210 };
-  const rally: GameEvent = {
+  const slam = {
+    type: 'SpecialAttackStruck',
+    enemyId: 'e',
+    definitionId: 'forest-guardian',
+    position,
+    radius: 210,
+  } as const;
+  const gale = { type: 'HazardStruck', hazardId: 'gale', position, radius: 240 } as const;
+  const rally = {
     type: 'HeroAbilityActivated',
     abilityId: 'rally',
     position,
     radius: 200,
-  };
+  } as const;
 
   it('are used where there is a picture and keep a plain shape for the rest', () => {
     expect(defeat('goblin')?.animation).toMatchObject({
@@ -334,12 +405,20 @@ describe('animated effects', () => {
       unitId: 'e',
       isOnGround: true,
     });
-    expect(defeat('dragon')?.animation).toBeUndefined();
+    expect(defeat('ghost')?.animation).toBeUndefined();
     expect(defeat('goblin')?.kind).toBe('burst');
   });
 
+  it('show the attack of the boss that struck', () => {
+    const strike = (definitionId: string) =>
+      createEffect({ ...slam, definitionId }, false)?.animation?.key;
+    expect(strike('forest-guardian')).toBe('effects/root-slam');
+    expect(strike('dragon')).toBe('effects/fire-breath');
+    expect(strike('ghost')).toBeUndefined();
+  });
+
   it('fill the real area and keep its ring', () => {
-    for (const event of [slam, rally]) {
+    for (const event of [slam, gale, rally]) {
       const effect = createEffect(event, false)!;
       expect(effect.animation).toMatchObject({ isArea: true, hasRing: true });
       expect(effect.radius).toBe(event.radius);
@@ -351,7 +430,7 @@ describe('animated effects', () => {
   });
 
   it('are plain rings with reduced effects', () => {
-    for (const event of [slam, rally]) {
+    for (const event of [slam, gale, rally]) {
       expect(createEffect(event, true)).toMatchObject({ kind: 'ring', radius: event.radius });
       expect(createEffect(event, true)?.animation).toBeUndefined();
     }

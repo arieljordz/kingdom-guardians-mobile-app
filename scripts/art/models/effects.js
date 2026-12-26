@@ -277,6 +277,36 @@ function buildRootSlam(model, share) {
   });
 }
 
+/** Tongues of flame race outwards over the ground and end in smoke. */
+function buildFireBreath(model, share) {
+  const reach = Math.min(ease(share) * 1.3 + 0.12, 1);
+  const rest = 1 - share;
+  if (share > 0.2) {
+    model.melt(3, () =>
+      spread(9, 0.4, (angle, index) => {
+        const [x, y] = polar(angle, (AREA - 15) * reach * (0.7 + (index % 3) * 0.12));
+        const size = (8 + (index % 3) * 2) * (0.5 + rest * 0.5);
+        model.ball(x, y + share * 9, -8, size, darkSmoke, { rough: 1.4, roughSize: 8 });
+      }),
+    );
+  }
+  spread(13, 0.15, (angle, index) => {
+    const length = (index % 2 ? AREA - 3 : AREA - 15) * reach;
+    const start = length * Math.min(share * 0.9, 0.7);
+    const width = (index % 2 ? 8 : 6.4) * rest + 0.6;
+    const bend = angle + (index % 2 ? 0.16 : -0.14);
+    const middle = polar(bend, (start + length) / 2, 2);
+    model.rod(polar(angle, start, 0), middle, width, m.fire, { end: width * 0.8, rough: 1.4 });
+    model.rod(middle, polar(angle, length, 4), width * 0.8, ember, { end: 0.5 });
+  });
+  const core = 21 * rest ** 1.4;
+  if (core > 2) model.ball(0, 0, 4, core, spark, { rough: 2, roughSize: 7 });
+  spread(10, 0.5, (angle, index) => {
+    const [x, y] = polar(angle, (AREA - 9) * reach * (0.55 + (index % 4) * 0.13));
+    model.ball(x, y + Math.sin(share * Math.PI) * 11, 12, 2.2 * rest + 0.5, spark);
+  });
+}
+
 /** Dust and splinters roll out from under a new tower. */
 function buildDust(model, share) {
   const reach = ease(share);
@@ -351,6 +381,7 @@ module.exports = [
   effect('shield-wall', { size: 128, pixels: 160 }, buildShieldWall),
   effect('rally', { size: 128, pixels: 160 }, buildRally),
   effect('root-slam', { size: 128, pixels: 192 }, buildRootSlam),
+  effect('fire-breath', { size: 128, pixels: 192 }, buildFireBreath),
   effect('build-dust', { size: 128 }, buildDust),
   effect('upgrade', { size: 128 }, buildUpgrade),
   {

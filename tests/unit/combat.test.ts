@@ -92,6 +92,10 @@ function makeEnemy(id: string, changes: Partial<EnemyState> = {}): EnemyState {
     special: undefined,
     specialCooldownSeconds: 0,
     windupSeconds: 0,
+    isImmuneToSlow: false,
+    burrow: undefined,
+    isUnderground: false,
+    burrowSeconds: 0,
     ...changes,
   };
 }
@@ -115,6 +119,7 @@ function makeState(enemies: EnemyState[], projectiles: ProjectileState[] = []): 
     },
     towers: new Map(),
     projectiles: new Map(projectiles.map((projectile) => [projectile.id, projectile])),
+    hazards: [],
     nextEnemyNumber: 1,
     nextTowerNumber: 1,
     nextProjectileNumber: 1,

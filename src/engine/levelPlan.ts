@@ -1,6 +1,6 @@
 import type { EnemyDefinition } from '@/content/schemas/enemy';
 import type { HeroDefinition } from '@/content/schemas/hero';
-import type { LevelDefinition } from '@/content/schemas/level';
+import type { HazardDefinition, LevelDefinition } from '@/content/schemas/level';
 import type { TowerDefinition } from '@/content/schemas/tower';
 
 import type { Vec2 } from './math/geometry';
@@ -26,6 +26,8 @@ export interface PlannedPad {
   readonly allowedTowerIds?: readonly string[];
 }
 
+export type PlannedHazard = Omit<HazardDefinition, 'position'> & { readonly position: Vec2 };
+
 /** The definitions a level can refer to. */
 export interface EngineContent {
   readonly enemies: readonly EnemyDefinition[];
@@ -48,6 +50,7 @@ export interface LevelPlan {
   readonly pads: ReadonlyMap<string, PlannedPad>;
   readonly towers: ReadonlyMap<string, TowerDefinition>;
   readonly waves: readonly PlannedWave[];
+  readonly hazards: readonly PlannedHazard[];
 }
 
 export function createLevelPlan(level: LevelDefinition, content: EngineContent): LevelPlan {
@@ -96,5 +99,9 @@ export function createLevelPlan(level: LevelDefinition, content: EngineContent):
     ),
     towers: new Map(content.towers.map((tower) => [tower.id, tower])),
     waves,
+    hazards: (level.hazards ?? []).map((hazard) => ({
+      ...hazard,
+      position: normalizedToMap(hazard.position),
+    })),
   };
 }

@@ -30,6 +30,7 @@ function findLevelProblems(level: LevelDefinition, catalog: CatalogShape): strin
     ['path', level.paths],
     ['build pad', level.buildPads],
     ['wave', level.waves],
+    ['hazard', level.hazards ?? []],
   ] as const) {
     for (const id of findDuplicates(items.map((item) => item.id))) {
       problems.push(`duplicate ${kind} "${id}"`);

@@ -4,6 +4,7 @@ export const guardianGrove: LevelDefinition = {
   schemaVersion: 1,
   id: 'guardian-grove',
   name: "Guardian's Grove",
+  terrain: 'forest',
   briefing:
     'The Forest Guardian has turned against the kingdom. Hold the last road before the castle.',
   strategy:

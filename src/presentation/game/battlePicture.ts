@@ -10,7 +10,7 @@ import {
 } from '@shopify/react-native-skia';
 
 import { MAP_HEIGHT, MAP_WIDTH } from '@/engine/math/viewport';
-import type { EnemySnapshot, GameSnapshot, HeroSnapshot } from '@/engine/snapshot';
+import type { EnemySnapshot, GameSnapshot, HazardSnapshot, HeroSnapshot } from '@/engine/snapshot';
 import { colors } from '@/presentation/theme/colors';
 
 import type { BattleActions } from './battleActions';
@@ -43,6 +43,22 @@ const ARROW_LENGTH = 30;
 const DESTINATION_SYMBOL = 'M -12 -9 L 12 9 M -12 9 L 12 -9';
 const HOLD_SYMBOL = 'M -8 0 V -10 C -8 -22 8 -22 8 -10 V 0 M -12 0 H 12 V 16 H -12 Z';
 const STUNNED_SYMBOL = 'M -20 -20 L 20 20 M -20 20 L 20 -20';
+const FROST_SYMBOL =
+  'M 0 -30 V 30 M -26 -15 L 26 15 M -26 15 L 26 -15 M -8 -26 L 0 -18 L 8 -26 M -8 26 L 0 18 L 8 26';
+/** Between strikes, hazards only leave a mark, so the battle stays easy to read. */
+const IDLE_HAZARD_ALPHA = 0.5;
+/** The moving heap of earth above a burrowed enemy, and the clods that roll off it. */
+const MOUND = {
+  heap: 'M -46 10 C -44 -8 -30 -34 -4 -36 C 22 -38 42 -12 46 10 C 24 20 -24 20 -46 10 Z',
+  light: 'M -26 -8 C -20 -24 -8 -30 4 -28 C 12 -26 18 -20 22 -12 C 8 -20 -12 -18 -26 -8 Z',
+  clods: [
+    { x: -40, y: 8, radius: 8 },
+    { x: -14, y: 15, radius: 6 },
+    { x: 16, y: 14, radius: 9 },
+    { x: 42, y: 7, radius: 6 },
+  ],
+  bounce: 5,
+};
 
 /** Pictures of effects fade out after this share of their animation. Smoke clears sooner. */
 const FADE_START = { unit: 0.65, other: 0.4 };
@@ -165,6 +181,15 @@ export function createBattlePainter(art: BattleArt, actions: BattleActions): Bat
   const stunnedSymbol = parsePath(STUNNED_SYMBOL);
   const dangerLine = strokePaint(colors.battlefield.danger, 8);
   const dangerFill = fillPaint(colors.battlefield.dangerFill);
+  const frostSymbol = parsePath(FROST_SYMBOL);
+  const frostLine = strokePaint(colors.battlefield.frost, 6);
+  const frostFill = fillPaint(colors.battlefield.frostFill);
+  const moundHeap = parsePath(MOUND.heap);
+  const moundTop = parsePath(MOUND.light);
+  const moundEdge = strokePaint(colors.battlefield.outline, 5);
+  const moundClodEdge = fillPaint(colors.battlefield.outline);
+  const moundFill = fillPaint(colors.battlefield.mound);
+  const moundLight = fillPaint(colors.battlefield.moundLight);
   const plainEnemy = fillPaint(colors.status.danger);
   const plainHero = fillPaint(colors.status.magic);
   const fadePaint = Skia.Paint();
@@ -219,6 +244,29 @@ export function createBattlePainter(art: BattleArt, actions: BattleActions): Bat
     canvas.restore();
   };
 
+  /** Shows where a burrowed enemy is, without a health bar because nothing can hit it. */
+  const drawMound = (canvas: SkCanvas, travelled: number) => {
+    canvas.drawPath(moundHeap, moundEdge);
+    canvas.drawPath(moundHeap, moundFill);
+    canvas.drawPath(moundTop, moundLight);
+    MOUND.clods.forEach(({ x, y, radius }, index) => {
+      const top = y - Math.abs(Math.sin(travelled / 12 + index * 2)) * MOUND.bounce;
+      canvas.drawCircle(x, top, radius + 2.5, moundClodEdge);
+      canvas.drawCircle(x, top, radius, index % 2 ? moundLight : moundFill);
+    });
+  };
+
+  const drawHazard = (canvas: SkCanvas, { position, radius, warningProgress }: HazardSnapshot) => {
+    const isWarning = warningProgress !== null;
+    canvas.save();
+    canvas.translate(position.x, position.y);
+    if (isWarning) canvas.drawCircle(0, 0, radius * warningProgress, frostFill);
+    frostLine.setAlphaf(isWarning ? 1 : IDLE_HAZARD_ALPHA);
+    canvas.drawCircle(0, 0, radius, frostLine);
+    canvas.drawPath(frostSymbol, frostLine);
+    canvas.restore();
+  };
+
   const drawEnemy = (canvas: SkCanvas, enemy: EnemySnapshot, hasReducedEffects: boolean) => {
     const { id, definitionId, position, healthFraction, isSlowed, isHeld } = enemy;
     const { still, walk } = sprites.enemies.get(definitionId) ?? {};
@@ -226,12 +274,17 @@ export function createBattlePainter(art: BattleArt, actions: BattleActions): Bat
     const width = getEnemyWidth(definitionId);
     canvas.save();
     canvas.translate(position.x, position.y);
+    const { isFacingLeft, travelled, offset } = headings.update(id, position.x, position.y);
+    if (enemy.isUnderground) {
+      drawMound(canvas, hasReducedEffects ? 0 : travelled);
+      canvas.restore();
+      return;
+    }
     if (isSlowed) {
       drawFeetRing(canvas, width, slowFill);
       drawFeetRing(canvas, width, slowRing);
     }
     if (isHeld) drawFeetRing(canvas, width * 1.2, holdRing);
-    const { isFacingLeft, travelled, offset } = headings.update(id, position.x, position.y);
     const isWalking = !isHeld && !hasReducedEffects;
     const step = isWalking ? walk?.[getWalkFrame(definitionId, offset + travelled)] : undefined;
     drawUnit(canvas, step ?? still, isFacingLeft, plainEnemy);
@@ -391,6 +444,7 @@ export function createBattlePainter(art: BattleArt, actions: BattleActions): Bat
           drawCrew(canvas, tower, battle.elapsedSeconds, options.hasReducedEffects);
         }
         for (const { x, y } of boostedTowers) canvas.drawCircle(x, y, TOWER_RADIUS + 10, boostRing);
+        for (const hazard of battle.hazards) drawHazard(canvas, hazard);
         for (const { position, warning } of enemies) {
           if (!warning) continue;
           canvas.drawCircle(position.x, position.y, warning.radius * warning.progress, dangerFill);

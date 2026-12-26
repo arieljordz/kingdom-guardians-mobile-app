@@ -15,7 +15,7 @@ import {
 import { Icon } from '@/presentation/components/icons/Icon';
 import { Screen } from '@/presentation/components/layout/Screen';
 import { TooltipPanel } from '@/presentation/components/panels/TooltipPanel';
-import { backgrounds, colors, radius } from '@/presentation/theme';
+import { colors, getWorldMap, radius } from '@/presentation/theme';
 import { useProgressStore } from '@/store/progressStore';
 
 import { layoutDots, layoutTrail } from './levelTrail';
@@ -35,7 +35,7 @@ export function LevelSelectionScreen({ world }: { world: WorldDefinition }) {
   return (
     <Screen
       title={world.name}
-      background={backgrounds.campaignMap}
+      background={getWorldMap(world.id)}
       isDimmed={false}
       isScrollable={false}
       aside={

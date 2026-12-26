@@ -20,6 +20,7 @@ export function applyDamage(
 
 /** Slows do not stack. An equal or stronger slow replaces the current one; a weaker one is ignored. */
 export function applySlow(enemy: EnemyState, slow: SlowEffect): void {
+  if (enemy.isImmuneToSlow) return;
   if (enemy.slow && enemy.slow.fraction > slow.fraction) return;
   enemy.slow = { fraction: slow.fraction, remainingSeconds: slow.durationSeconds };
 }

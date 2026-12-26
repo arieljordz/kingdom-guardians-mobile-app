@@ -23,12 +23,13 @@ export function updateProjectiles(state: GameState, deltaSeconds: number, emit: 
   }
 }
 
-/** Area shots explode even if the target is gone; single-target shots then miss. */
+/** Area shots explode even if the target is gone or underground; single-target shots then miss. */
 function resolveImpact(state: GameState, projectile: ProjectileState, emit: EmitEvent): void {
   const { areaRadius, slow } = projectile;
+  const target = state.enemies.get(projectile.targetId);
   const hits =
     areaRadius === undefined
-      ? [state.enemies.get(projectile.targetId)]
+      ? [target?.isUnderground ? undefined : target]
       : Array.from(state.enemies.values()).filter((enemy) =>
           isValidTarget(enemy, {
             center: projectile.destination,

@@ -172,6 +172,7 @@ export const EFFECT_SIZES: Readonly<Record<string, EffectSize>> = {
   'effects/shield-wall': 'area',
   'effects/rally': 'area',
   'effects/root-slam': 'area',
+  'effects/fire-breath': 'area',
   'effects/build-dust': { width: 200, height: 0 },
   'effects/upgrade': { width: 180, height: 48 },
 };

@@ -4,6 +4,7 @@ export const twinRoads: LevelDefinition = {
   schemaVersion: 1,
   id: 'twin-roads',
   name: 'Twin Roads',
+  terrain: 'forest',
   briefing: 'Two roads meet at the old shrine, and trolls have been seen on both.',
   strategy:
     'Both roads join in the middle. Slow the trolls there with Frost and hit them with Mages.',

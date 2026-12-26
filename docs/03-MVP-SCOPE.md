@@ -4,6 +4,8 @@
 
 Deliver a polished, playable offline tower defense vertical slice that proves the core loop and establishes architecture for a larger multi-world campaign.
 
+**After the MVP:** Worlds 2 to 4, with 15 levels, 7 enemy types and the dragon, were added on 2026-12-26. This document still describes the MVP only.
+
 ## 2. Included in MVP
 
 ### Gameplay

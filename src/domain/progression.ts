@@ -38,6 +38,14 @@ export function getContinueLevelId(
   return campaignOrder.find(isNext) ?? null;
 }
 
+/** A world opens together with its first level. */
+export function isWorldUnlocked(
+  levelIds: readonly string[],
+  levels: ReadonlyMap<string, LevelProgress>,
+): boolean {
+  return levelIds.some((id) => levels.get(id)?.isUnlocked);
+}
+
 /** Totals for a group of levels, such as a world. */
 export function summarizeLevels(
   levelIds: readonly string[],

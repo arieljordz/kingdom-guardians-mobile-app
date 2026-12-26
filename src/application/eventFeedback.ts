@@ -47,9 +47,12 @@ export function getEventSound(event: GameEvent): SoundId | null {
     case 'HeroAbilityActivated':
       return 'ability';
     case 'SpecialAttackWarning':
+    case 'HazardWarning':
       return 'boss-warning';
     case 'SpecialAttackStruck':
       return 'boss-strike';
+    case 'HazardStruck':
+      return 'shot-frost';
     case 'HeroDefeated':
       return 'hero-defeated';
     case 'LevelWon':
@@ -71,6 +74,7 @@ export function getEventHaptic(event: GameEvent): HapticId | null {
       return 'light';
     case 'EnemyEscaped':
     case 'SpecialAttackWarning':
+    case 'HazardWarning':
     case 'HeroDefeated':
     case 'LevelLost':
       return 'warning';

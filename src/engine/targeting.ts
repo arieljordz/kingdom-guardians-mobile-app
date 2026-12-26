@@ -15,6 +15,7 @@ export interface TargetArea {
 export function isValidTarget(enemy: EnemyState, area: TargetArea): boolean {
   return (
     enemy.health > 0 &&
+    !enemy.isUnderground &&
     area.movementClasses.includes(enemy.movementClass) &&
     distanceSquared(enemy.position, area.center) <= area.radius * area.radius
   );

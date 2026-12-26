@@ -35,7 +35,12 @@ const DEFEAT_RADIUS = 46;
 const BUILD_RADIUS = 88;
 const FALL_SECONDS = 0.7;
 const BOSS_FALL_SECONDS = 1.2;
-const BOSS_ID = 'forest-guardian';
+const BOSS_IDS: ReadonlySet<string> = new Set(['forest-guardian', 'dragon']);
+/** The picture of each boss's special attack. */
+const STRIKE_ANIMATIONS: Readonly<Record<string, string>> = {
+  'forest-guardian': 'effects/root-slam',
+  dragon: 'effects/fire-breath',
+};
 /** How long the pictures last. Plain shapes are shorter, because there is less to see. */
 const SECONDS = { hit: 0.25, area: 0.45, ability: 0.9, slam: 0.9, build: 0.55, upgrade: 0.7 };
 
@@ -77,7 +82,13 @@ export function createEffect(
       const area = ring(event.position, event.radius, colors.battlefield.danger, 0.5);
       if (isReduced) return area;
       const options = { hasRing: true, isOnGround: true };
-      return animate(area, 'effects/root-slam', SECONDS.slam, options);
+      return animate(area, STRIKE_ANIMATIONS[event.definitionId], SECONDS.slam, options);
+    }
+    case 'HazardStruck': {
+      const area = ring(event.position, event.radius, colors.battlefield.frost, 0.6);
+      if (isReduced) return area;
+      const options = { hasRing: true, isOnGround: true };
+      return animate(area, 'effects/frost-hit', SECONDS.slam, options);
     }
     case 'TowerBuilt':
     case 'TowerUpgraded': {
@@ -104,7 +115,7 @@ export function createEffect(
     case 'EnemyDefeated': {
       if (isReduced) return null;
       const defeat = burst(event.position, DEFEAT_RADIUS, colors.battlefield.boost);
-      const seconds = event.definitionId === BOSS_ID ? BOSS_FALL_SECONDS : FALL_SECONDS;
+      const seconds = BOSS_IDS.has(event.definitionId) ? BOSS_FALL_SECONDS : FALL_SECONDS;
       return animate(defeat, `enemies/${event.definitionId}-defeat`, seconds, {
         unitId: event.enemyId,
         isOnGround: true,

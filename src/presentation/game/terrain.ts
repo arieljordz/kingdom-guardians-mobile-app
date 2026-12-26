@@ -3,20 +3,7 @@ import type { Vec2 } from '@/engine/math/geometry';
 import { MAP_HEIGHT, MAP_WIDTH, normalizedToMap } from '@/engine/math/viewport';
 
 import { getRoadPoints, layoutEntrances, layoutPads, ROAD_WIDTH } from './battlefieldLayout';
-
-export type DecorationKind =
-  | 'tree'
-  | 'pine'
-  | 'bush'
-  | 'rock'
-  | 'cliff'
-  | 'mushrooms'
-  | 'flowers'
-  | 'tuft'
-  | 'house'
-  | 'banner'
-  | 'fence'
-  | 'cart';
+import { TERRAIN_THEMES, type DecorationKind } from './terrainThemes';
 
 export interface Decoration {
   readonly kind: DecorationKind;
@@ -39,6 +26,22 @@ const TALLNESS: Record<DecorationKind, number> = {
   banner: 1.05,
   fence: 0.35,
   cart: 0.5,
+  cactus: 0.92,
+  palm: 0.93,
+  sandstone: 0.6,
+  'desert-rock': 0.55,
+  'dry-bush': 0.55,
+  'dry-grass': 0.5,
+  bones: 0.4,
+  tent: 0.62,
+  'snow-pine': 1.11,
+  'snow-rock': 0.55,
+  'snow-cliff': 0.6,
+  'ice-spikes': 0.7,
+  'burnt-tree': 0.92,
+  'lava-rock': 0.55,
+  'lava-cliff': 0.6,
+  'ember-vent': 0.4,
 };
 
 const CELL = 92;
@@ -71,33 +74,13 @@ function distanceToSegment(point: Vec2, a: Vec2, b: Vec2): number {
   return Math.hypot(point.x - a.x - dx * share, point.y - a.y - dy * share);
 }
 
-function chooseKind(roll: number, isOutside: boolean): [DecorationKind, number] | null {
-  if (isOutside) {
-    if (roll < 0.46) return ['pine', 136];
-    if (roll < 0.72) return ['tree', 172];
-    if (roll < 0.86) return ['cliff', 190];
-    if (roll < 0.875) return ['house', 190];
-    return roll < 0.96 ? ['bush', 96] : null;
-  }
-  if (roll < 0.06) return ['tree', 150];
-  if (roll < 0.14) return ['pine', 118];
-  if (roll < 0.17) return ['cliff', 130];
-  if (roll < 0.24) return ['bush', 80];
-  if (roll < 0.29) return ['rock', 72];
-  if (roll < 0.32) return ['banner', 84];
-  if (roll < 0.34) return ['cart', 110];
-  if (roll < 0.36) return ['fence', 104];
-  if (roll < 0.4) return ['mushrooms', 52];
-  if (roll < 0.56) return ['flowers', 66];
-  return roll < 0.8 ? ['tuft', 48] : null;
-}
-
 /**
  * Scatters plants and rocks around a level. They never touch a road, a build pad,
  * an entrance or the hero's start, so they cannot hide anything the player needs.
  */
 export function scatterDecorations(level: LevelDefinition): Decoration[] {
   const random = createRandom(level.id);
+  const { inside, outside, roadside } = TERRAIN_THEMES[level.terrain];
   const roads = getRoadPoints(level);
   const zones = [
     ...layoutPads(level.buildPads).map(({ position }) => ({ position, ...PAD_ZONE })),
@@ -141,10 +124,11 @@ export function scatterDecorations(level: LevelDefinition): Decoration[] {
         position.x > MAP_WIDTH + 40 ||
         position.y < 40 ||
         position.y > MAP_HEIGHT + 60;
-      const choice = chooseKind(random(), isOutside);
+      const roll = random();
+      const choice = (isOutside ? outside : inside).find(({ chance }) => roll < chance);
       const size = 0.85 + random() * 0.3;
       if (!choice) continue;
-      const decoration = { kind: choice[0], position, width: choice[1] * size };
+      const decoration = { kind: choice.kind, position, width: choice.width * size };
       if (isFree(decoration)) decorations.push(decoration);
     }
   }
@@ -161,7 +145,7 @@ export function scatterDecorations(level: LevelDefinition): Decoration[] {
           x: start.x + dx * along - dy * offset,
           y: start.y + dy * along + dx * offset,
         };
-        const kind = random() < 0.6 ? 'rock' : 'tuft';
+        const kind = roadside[random() < 0.6 ? 0 : 1];
         const decoration: Decoration = { kind, position, width: 22 + random() * 18 };
         const isClear = getRoadDistance(position) >= ROADSIDE.offset - 1;
         if (isClear && !overlapsZone(decoration)) decorations.push(decoration);

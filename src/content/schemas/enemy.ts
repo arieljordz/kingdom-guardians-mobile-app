@@ -24,6 +24,12 @@ const specialAttackSchema = z.strictObject({
   enragedBelowHealthFraction: fraction,
 });
 
+/** The enemy digs in and out while it walks. Nothing can hit or hold it underground. */
+const burrowSchema = z.strictObject({
+  surfaceSeconds: positiveNumber,
+  undergroundSeconds: positiveNumber,
+});
+
 export const enemySchema = z.strictObject({
   ...contentBase,
   /** Shown in the briefing: what it does and how to counter it. */
@@ -47,6 +53,9 @@ export const enemySchema = z.strictObject({
     })
     .optional(),
   special: specialAttackSchema.optional(),
+  burrow: burrowSchema.optional(),
+  /** Frost still damages these enemies. */
+  isImmuneToSlow: z.boolean().optional(),
 });
 
 export type EnemyDefinition = z.infer<typeof enemySchema>;

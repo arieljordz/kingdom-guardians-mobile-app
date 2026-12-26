@@ -25,6 +25,21 @@ const buildPadSchema = z.strictObject({
   allowedTowerIds: z.array(idSchema).min(1).optional(),
 });
 
+/** A place where towers freeze again and again while a wave is running, after a warning. */
+const hazardSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().min(1),
+  position: normalizedPointSchema,
+  radius: positiveNumber,
+  /** Time from the start of a wave, or from the last strike, to the next warning. */
+  cooldownSeconds: positiveNumber,
+  warningSeconds: positiveNumber,
+  freezeSeconds: positiveNumber,
+});
+
+/** Decides the ground and scenery. It has no effect on the rules. */
+export const terrainSchema = z.enum(['forest', 'desert', 'snow', 'volcano']);
+
 const spawnGroupSchema = z.strictObject({
   enemyId: idSchema,
   pathId: idSchema,
@@ -43,6 +58,7 @@ const waveSchema = z.strictObject({
 
 export const levelSchema = z.strictObject({
   ...contentBase,
+  terrain: terrainSchema,
   briefing: z.string().min(1),
   /** Advice shown before the battle. */
   strategy: z.string().min(1).optional(),
@@ -61,9 +77,12 @@ export const levelSchema = z.strictObject({
   }),
   paths: z.array(enemyPathSchema).min(1),
   buildPads: z.array(buildPadSchema).min(6).max(10),
+  hazards: z.array(hazardSchema).min(1).optional(),
   waves: z.array(waveSchema).min(3).max(6),
 });
 
 export type LevelDefinition = z.infer<typeof levelSchema>;
+export type Terrain = z.infer<typeof terrainSchema>;
+export type HazardDefinition = z.infer<typeof hazardSchema>;
 export type BuildPadDefinition = z.infer<typeof buildPadSchema>;
 export type EnemyPathDefinition = z.infer<typeof enemyPathSchema>;

@@ -73,6 +73,10 @@ function spawnEnemy(
     special: enemy.special,
     specialCooldownSeconds: enemy.special?.cooldownSeconds ?? 0,
     windupSeconds: 0,
+    isImmuneToSlow: enemy.isImmuneToSlow ?? false,
+    burrow: enemy.burrow,
+    isUnderground: false,
+    burrowSeconds: enemy.burrow?.surfaceSeconds ?? 0,
     ...locateOnRoute(route, 0),
   });
   emit({ type: 'EnemySpawned', enemyId: id, definitionId: enemy.id });

@@ -1,6 +1,7 @@
 const m = require('../materials');
 const { createRandom } = require('../random');
 const { material, patterns } = require('../sculpt');
+const { addPebbles, addPine, addRock, rockTones } = require('./nature');
 const {
   addArch,
   addBanner,
@@ -100,48 +101,10 @@ function buildTree(model) {
 
 function buildPine(model) {
   const random = createRandom(31);
-  model.at({ s: 1.05 }, () => addPine(model, random));
-}
-
-function addPine(model, random) {
-  model.rod([0, 0, 0], [0, 126, 0], 8.5, m.bark, { rough: 2, end: 2 });
-  for (const angle of [0.5, 2.2, 4, 5.4]) {
-    model.rod([0, 7, 0], [Math.sin(angle) * 16, 0, Math.cos(angle) * 16], 5, m.bark, { end: 1.6 });
-  }
-  const tiers = 8;
-  for (let tier = 0; tier < tiers; tier++) {
-    const share = tier / (tiers - 1);
-    const y = 30 + share * 98;
-    const reach = 53 - share * 38;
-    const needles = [
-      m.leaves('#1B4631', '#3C7A41', [reach * 0.35, reach]),
-      m.leaves('#235239', '#5B9A4E', [reach * 0.35, reach]),
-    ];
-    model.cone(0, y - 8, 0, reach * 0.62, 3, 30, needles[0], { rough: 6, roughSize: 5 });
-    const count = 13 - Math.round(share * 6);
-    around(
-      model,
-      count,
-      () => {
-        const length = reach * (0.86 + random() * 0.2);
-        // Boughs hang down under their own weight and rise at the end.
-        model.at({ y: y + random() * 5, rx: 112 - share * 14 + random() * 8 }, () =>
-          model.cone(0, 0, 0, reach * 0.24 + 3, 0.5, length, needles[random() > 0.45 ? 1 : 0], {
-            rough: 6,
-            roughSize: 3.6,
-            round: 0.5,
-          }),
-        );
-      },
-      (tier % 2) * 0.5,
-    );
-  }
-  model.cone(0, 126, 0, 8, 0, 31, m.leaves('#235239', '#5B9A4E', [6, 26]), {
-    rough: 5,
-    roughSize: 3.6,
-    round: 0.5,
+  model.at({ s: 1.05 }, () => {
+    addPine(model, random);
+    addGrass(model, 15, 11, 0.7);
   });
-  addGrass(model, 15, 11, 0.7);
 }
 
 /** Five petals around a yellow middle, facing up and a little towards the player. */
@@ -277,84 +240,9 @@ function buildMushrooms(model) {
 
 // ---------- rocks
 
-const rockTones = ['#8D8A84', '#7D7B78', '#9A958B', '#858179'].map((color) =>
-  material(color, { pattern: mottled(8, 0.5, 2) }),
-);
-const moss = m.leaves('#436B25', '#7FA83C', [-3, 5]);
-
-/** A boulder split into flat faces, each a slightly different gray. */
-function addRock(model, { x = 0, y = 0, z = 0, width, height, depth, seed, hasMoss = true }) {
-  const random = createRandom(seed);
-  const radii = [width * 0.62, height * 0.78, depth * 0.62];
-  const middle = height * 0.35;
-  const cut = (yaw, rise, share) => {
-    const [a, b] = [(yaw * Math.PI) / 180, (rise * Math.PI) / 180];
-    const direction = [Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b)];
-    const reach = Math.hypot(...direction.map((value, axis) => value * radii[axis])) * share;
-    const surface = rockTones[Math.floor(random() * rockTones.length)];
-    model.at({ ry: yaw }, () =>
-      model.at({ rx: -rise }, () =>
-        model.box(0, 0, reach + 60, 260, 260, 120, surface, { isCut: true, round: 0.4 }),
-      ),
-    );
-  };
-  model.at({ x, y: y + middle, z }, () => {
-    model.melt(0, () => {
-      model.ball(0, 0, 0, radii, rockTones[0]);
-      const turn = random() * 60;
-      for (let side = 0; side < 7; side++) {
-        const yaw = turn + (side / 7) * 360 + random() * 22;
-        cut(yaw, random() * 14, 0.74 + random() * 0.1);
-        cut(yaw + 24, 36 + random() * 18, 0.74 + random() * 0.11);
-      }
-      cut(random() * 360, 82, 0.86);
-      if (width < 60) return;
-      // A short, uneven crack.
-      model.at({ x: width * 0.1, y: height * 0.12, rz: -28, ry: 14 }, () =>
-        model.box(0, 0, depth * 0.52, 1, height * 0.42, depth * 0.24, rockTones[1], {
-          isCut: true,
-          round: 0.3,
-          rough: 3,
-          roughSize: 5,
-        }),
-      );
-    });
-    if (!hasMoss) return;
-    const top = height * 0.6;
-    for (const [dx, dz, size] of [
-      [-0.12, 0.02, 0.24],
-      [0.12, 0.08, 0.17],
-      [-0.02, 0.2, 0.13],
-    ]) {
-      model.ball(
-        width * dx,
-        top - Math.abs(dz) * height * 0.25,
-        depth * dz,
-        [width * size, 3.6, depth * size],
-        moss,
-        { rough: 5, roughSize: 5 },
-      );
-    }
-  });
-}
-
-function addPebbles(model, places) {
-  places.forEach(([x, z, size], index) =>
-    addRock(model, {
-      x,
-      z,
-      width: size * 1.5,
-      height: size,
-      depth: size * 1.3,
-      seed: 60 + index,
-      hasMoss: false,
-    }),
-  );
-}
-
 function buildRock(model) {
   addRock(model, { x: -8, width: 69, height: 41, depth: 56, seed: 4 });
-  addRock(model, { x: 28, z: 14, width: 44, height: 23, depth: 36, seed: 9, hasMoss: false });
+  addRock(model, { x: 28, z: 14, width: 44, height: 23, depth: 36, seed: 9, cover: null });
   addPebbles(model, [
     [-30, 26, 9],
     [6, 30, 7],
@@ -367,7 +255,7 @@ function buildCliff(model) {
   addRock(model, { x: -32, z: -10, width: 102, height: 92, depth: 78, seed: 14 });
   addRock(model, { x: 36, z: -8, width: 88, height: 62, depth: 70, seed: 27 });
   addRock(model, { x: -6, z: 34, width: 78, height: 43, depth: 54, seed: 33 });
-  addRock(model, { x: 64, z: 26, width: 46, height: 27, depth: 38, seed: 45, hasMoss: false });
+  addRock(model, { x: 64, z: 26, width: 46, height: 27, depth: 38, seed: 45, cover: null });
   addPebbles(model, [
     [-62, 36, 14],
     [34, 50, 11],
@@ -950,7 +838,8 @@ const SCENERY = {
   'pad-open': [220, 190, [110, 106], (model) => buildPad(model, true), 37],
 };
 
-module.exports = Object.entries(SCENERY).map(
+/** Pictures of the other worlds are drawn the same way. */
+module.exports = Object.entries({ ...SCENERY, ...require('./lands') }).map(
   ([id, [width, height, ground, build, pitch = PITCH]]) => ({
     file: `scenery/${id}.png`,
     width,

@@ -1,11 +1,16 @@
 import { getCampaignOrder, getCatalog } from '@/content';
-import { upcomingWorlds } from '@/content/worlds/upcoming';
-import { getContinueLevelId, summarizeLevels, type LevelProgress } from '@/domain/progression';
+import {
+  getContinueLevelId,
+  isWorldUnlocked,
+  summarizeLevels,
+  type LevelProgress,
+} from '@/domain/progression';
 import { layoutDots, layoutTrail } from '@/presentation/screens/level-selection/levelTrail';
 import {
   enemyArt,
   enemyWalkArt,
   getAbilityIcon,
+  getWorldMap,
   heroArt,
   towerArt,
   worldCards,
@@ -60,7 +65,8 @@ describe('campaign content', () => {
       expect(enemyWalkArt[id]).toBeDefined();
     }
     for (const { id } of heroes) expect(heroArt[id]).toBeDefined();
-    for (const { id } of [...worlds, ...upcomingWorlds]) expect(worldCards[id]).toBeDefined();
+    for (const { id } of worlds) expect(worldCards[id]).toBeDefined();
+    expect(new Set(worlds.map(({ id }) => getWorldMap(id))).size).toBe(worlds.length);
     for (const { id } of heroes.flatMap((hero) => hero.abilities)) {
       expect(getAbilityIcon(id)).toBe(id);
     }
@@ -70,9 +76,13 @@ describe('campaign content', () => {
     for (const { strategy } of levels) expect(strategy).toBeTruthy();
   });
 
-  it('never announces a world that can already be played', () => {
-    const playable = new Set(worlds.map(({ id }) => id));
-    expect(upcomingWorlds.some(({ id }) => playable.has(id))).toBe(false);
+  it('opens a world together with its first level', () => {
+    const [forest, desert] = worlds;
+    const start = new Map([progress(forest!.levelIds[0]!)]);
+    expect(isWorldUnlocked(forest!.levelIds, start)).toBe(true);
+    expect(isWorldUnlocked(desert!.levelIds, start)).toBe(false);
+    const later = new Map([...start, progress(desert!.levelIds[0]!)]);
+    expect(isWorldUnlocked(desert!.levelIds, later)).toBe(true);
   });
 });
 

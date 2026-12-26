@@ -66,6 +66,17 @@ Launch campaign target:
 
 The exact number of levels per world is content-configurable. Recommended first release target is 5 levels per world (20 levels total), with the MVP containing 1 world and 5 polished levels.
 
+All four worlds have five levels. World 1 was the MVP; the others followed on 2026-12-26.
+
+| World | New mechanics |
+|---|---|
+| Enchanted Forest | Armor, flying enemies, two roads, a boss that stops towers |
+| Desert Kingdom | Fast enemies; burrowers that nothing can hit while they are underground |
+| Frozen Mountains | Enemies that cannot be slowed; freezing weather that stops the towers in a marked circle, except those under Rally |
+| Volcanic Fortress | Enemies that resist explosions; the dragon Vharos, whose Fire Breath stops towers in a wide circle |
+
+A world opens when the last level of the one before it is completed.
+
 Each world should introduce one or two new mechanics. Each level should have a clear difficulty purpose: teach, reinforce, test, combine, or boss encounter.
 
 ### 7. Tower roster
@@ -117,7 +128,14 @@ Hero rules:
 | Troll | Tank | High health, slow movement |
 | Flying monster | Air unit | Uses an authored air path; only eligible towers can target it |
 | Forest Guardian | MVP boss (World 1) | Ground unit; large health pool, telegraphed special behavior |
-| Dragon | Post-MVP boss (World 4) | Large health pool, telegraphed special behavior |
+| Jackal | Runner (World 2) | The fastest ground enemy, low health |
+| Sand raider | Armored runner (World 2) | Quick for its armor; weak to magic |
+| Burrower | Digger (World 2) | Digs in and comes up again; nothing can hit it underground |
+| Ice golem | Tank (World 3) | Cannot be slowed; weak to explosions |
+| Frost wyvern | Armored air unit (World 3) | Resists magic; weak to arrows |
+| Fire imp | Fast swarm (World 4) | Resists explosions |
+| Magma brute | Heavy tank (World 4) | Resists arrows and explosions; weak to magic |
+| Vharos the Dragon | Boss (World 4) | Ground unit; large health pool, telegraphed Fire Breath |
 
 Enemy data includes max health, speed, armor/resistance, reward, damage to kingdom, optional contact attack against the hero, size, movement class, visual key and optional ability definitions.
 
@@ -164,7 +182,7 @@ If an enemy reaches the exit, kingdom lives decrease by its leak damage. At zero
 
 1. Splash/loading.
 2. Main menu: Continue (after the first battle), Campaign, Settings, Credits.
-3. World selection. Worlds planned for later are shown as locked.
+3. World selection. A locked world names the world that must be completed first.
 4. Level selection with lock/completion/star states.
 5. Pre-level briefing.
 6. Gameplay HUD.
@@ -229,6 +247,8 @@ Distances use logical map units (the map is 1600 × 900). Speeds are units per s
 | Troll | 420 | 38 | 50% / 0% / 20% | 35 | 3 | 20 per 1.6 s |
 | Flying monster | 90 | 80 | 0% / 20% / 0% | 14 | 1 | None |
 | Forest Guardian | 2200 | 28 | 50% / 10% / 25% | 150 | 10 | 35 per 1.8 s |
+
+The enemies of Worlds 2 to 4 were tuned with the bot in the tests. Their values are only in `src/content/enemies/index.ts`.
 
 **Sir Aldric:** health 300, speed 130, damage 18 physical, cooldown 0.9, attack range 60, respawn 15 s.
 

@@ -9,9 +9,9 @@ import type { GameEvent } from '@/engine/events';
 import { createEffect, EffectLayer, MAX_EFFECTS } from '@/presentation/game/effects';
 import { toHudState, type HudState } from '@/presentation/game/hud';
 import {
-  getBossTip,
   getLevelEnemies,
   getTutorialTip,
+  getWarningTip,
   getWavePreview,
 } from '@/presentation/game/tips';
 
@@ -24,7 +24,14 @@ const defeated: GameEvent = {
   goldReward: 5,
   position,
 };
-const struck: GameEvent = { type: 'SpecialAttackStruck', enemyId: 'e', position, radius: 200 };
+const struck: GameEvent = {
+  type: 'SpecialAttackStruck',
+  enemyId: 'e',
+  definitionId: 'forest-guardian',
+  position,
+  radius: 200,
+};
+const frozen: GameEvent = { type: 'HazardStruck', hazardId: 'gale', position, radius: 200 };
 
 describe('sounds and vibration', () => {
   it('gives every tower its own shot, with a sound file', () => {
@@ -45,6 +52,13 @@ describe('sounds and vibration', () => {
   it('does not vibrate for constant events', () => {
     expect(getEventHaptic(defeated)).toBeNull();
     expect(getEventHaptic({ type: 'LevelWon' })).toBe('success');
+  });
+
+  it('announces freezing weather before and when it strikes', () => {
+    const warning: GameEvent = { type: 'HazardWarning', hazardId: 'gale' };
+    expect(getEventSound(warning)).not.toBeNull();
+    expect(getEventHaptic(warning)).toBe('warning');
+    expect(getEventSound(frozen)).not.toBeNull();
   });
 });
 
@@ -73,6 +87,7 @@ describe('effects', () => {
   it('keep only informative effects when reduced', () => {
     expect(createEffect(defeated, true)).toBeNull();
     expect(createEffect(struck, true)).not.toBeNull();
+    expect(createEffect(frozen, true)).not.toBeNull();
   });
 });
 
@@ -106,9 +121,12 @@ describe('tips and previews', () => {
     expect(getWavePreview(level, { ...start, waveStatus: 'active' })).toBeNull();
   });
 
-  it('warn about a boss attack', () => {
-    expect(getBossTip(start)).toBeNull();
-    expect(getBossTip({ ...start, bossWarning: 'Root Slam' })).toMatch(/Root Slam.*Shield Wall/);
+  it('warn about a boss attack and freezing weather, the boss first', () => {
+    expect(getWarningTip(start)).toBeNull();
+    expect(getWarningTip({ ...start, bossWarning: 'Root Slam' })).toMatch(/Root Slam.*Shield Wall/);
+    const gale: HudState = { ...start, hazardWarning: 'Icy Gale' };
+    expect(getWarningTip(gale)).toMatch(/Icy Gale.*Rally/);
+    expect(getWarningTip({ ...gale, bossWarning: 'Root Slam' })).toMatch(/Root Slam/);
   });
 
   it('list each enemy once in the briefing', () => {

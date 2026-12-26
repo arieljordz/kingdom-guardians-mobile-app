@@ -6,9 +6,9 @@ Draft text for Google Play and the App Store. Character limits are in brackets.
 
 **Subtitle, App Store** (30): Offline fantasy tower defense
 
-**Short description, Google Play** (80): Build towers, lead a hero and defend the forest road. Fully offline, no ads.
+**Short description, Google Play** (80): Build towers, lead a hero and defend four fantasy worlds. Fully offline, no ads.
 
-**Keywords, App Store** (100): tower defense,offline,strategy,fantasy,medieval,castle,hero,knight,goblin,boss,single player
+**Keywords, App Store** (100): tower defense,offline,strategy,fantasy,medieval,castle,hero,knight,goblin,dragon,single player
 
 **Category:** Games, Strategy
 
@@ -27,8 +27,11 @@ FOUR TOWERS
 ONE HERO
 Move Sir Aldric around the battlefield. Hold enemies in place with Shield Wall, or speed up nearby towers with Rally.
 
-FIVE LEVELS AND A BOSS
-Fight through the Enchanted Forest, from your first goblins to the Forest Guardian, whose Root Slam stops your towers.
+FOUR WORLDS, TWENTY LEVELS
+• Enchanted Forest: goblins, trolls and the Forest Guardian
+• Desert Kingdom: swift raiders, and burrowers that dig under your shots
+• Frozen Mountains: ice golems, wyverns and gales that freeze your towers
+• Volcanic Fortress: fire imps, magma brutes and Vharos the Dragon
 
 PLAY YOUR WAY
 • Works fully offline
@@ -52,7 +55,7 @@ PLAY YOUR WAY
 
 ## Release notes for 1.0.0
 
-First release: five levels in the Enchanted Forest, four towers, six kinds of enemy including the Forest Guardian, and Sir Aldric.
+First release: twenty levels in four worlds, four towers, fourteen kinds of enemy including the Forest Guardian and Vharos the Dragon, and Sir Aldric.
 
 ## Still needed
 

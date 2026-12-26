@@ -111,6 +111,14 @@ export const enemyArt: Record<string, Picture> = {
   troll: require('../../../assets/enemies/troll.png'),
   'flying-monster': require('../../../assets/enemies/flying-monster.png'),
   'forest-guardian': require('../../../assets/enemies/forest-guardian.png'),
+  jackal: require('../../../assets/enemies/jackal.png'),
+  'sand-raider': require('../../../assets/enemies/sand-raider.png'),
+  burrower: require('../../../assets/enemies/burrower.png'),
+  'ice-golem': require('../../../assets/enemies/ice-golem.png'),
+  'frost-wyvern': require('../../../assets/enemies/frost-wyvern.png'),
+  'fire-imp': require('../../../assets/enemies/fire-imp.png'),
+  'magma-brute': require('../../../assets/enemies/magma-brute.png'),
+  dragon: require('../../../assets/enemies/dragon.png'),
 };
 
 /** The frames of each enemy's walk, or of its wing beat, in one picture. See WALK_SHEET. */
@@ -121,6 +129,14 @@ export const enemyWalkArt: Record<string, Picture> = {
   troll: require('../../../assets/enemies/troll-walk.png'),
   'flying-monster': require('../../../assets/enemies/flying-monster-walk.png'),
   'forest-guardian': require('../../../assets/enemies/forest-guardian-walk.png'),
+  jackal: require('../../../assets/enemies/jackal-walk.webp'),
+  'sand-raider': require('../../../assets/enemies/sand-raider-walk.webp'),
+  burrower: require('../../../assets/enemies/burrower-walk.webp'),
+  'ice-golem': require('../../../assets/enemies/ice-golem-walk.webp'),
+  'frost-wyvern': require('../../../assets/enemies/frost-wyvern-walk.webp'),
+  'fire-imp': require('../../../assets/enemies/fire-imp-walk.webp'),
+  'magma-brute': require('../../../assets/enemies/magma-brute-walk.webp'),
+  dragon: require('../../../assets/enemies/dragon-walk.webp'),
 };
 
 /** Enemies without one burst into dots instead. */
@@ -131,6 +147,14 @@ export const enemyDefeatArt: Record<string, Picture> = {
   troll: require('../../../assets/enemies/troll-defeat.webp'),
   'flying-monster': require('../../../assets/enemies/flying-monster-defeat.webp'),
   'forest-guardian': require('../../../assets/enemies/forest-guardian-defeat.webp'),
+  jackal: require('../../../assets/enemies/jackal-defeat.webp'),
+  'sand-raider': require('../../../assets/enemies/sand-raider-defeat.webp'),
+  burrower: require('../../../assets/enemies/burrower-defeat.webp'),
+  'ice-golem': require('../../../assets/enemies/ice-golem-defeat.webp'),
+  'frost-wyvern': require('../../../assets/enemies/frost-wyvern-defeat.webp'),
+  'fire-imp': require('../../../assets/enemies/fire-imp-defeat.webp'),
+  'magma-brute': require('../../../assets/enemies/magma-brute-defeat.webp'),
+  dragon: require('../../../assets/enemies/dragon-defeat.webp'),
 };
 
 export function getEnemyArt(enemyId: string): Picture {
@@ -173,6 +197,7 @@ export const effectArt: Record<string, Picture> = {
   'shield-wall': require('../../../assets/effects/shield-wall.webp'),
   rally: require('../../../assets/effects/rally.webp'),
   'root-slam': require('../../../assets/effects/root-slam.webp'),
+  'fire-breath': require('../../../assets/effects/fire-breath.webp'),
   'build-dust': require('../../../assets/effects/build-dust.webp'),
   upgrade: require('../../../assets/effects/upgrade.webp'),
 };
@@ -190,6 +215,22 @@ export const scenery = {
   mushrooms: require('../../../assets/scenery/mushrooms.png'),
   flowers: require('../../../assets/scenery/flowers.png'),
   tuft: require('../../../assets/scenery/tuft.png'),
+  cactus: require('../../../assets/scenery/cactus.png'),
+  palm: require('../../../assets/scenery/palm.png'),
+  sandstone: require('../../../assets/scenery/sandstone.png'),
+  'desert-rock': require('../../../assets/scenery/desert-rock.png'),
+  'dry-bush': require('../../../assets/scenery/dry-bush.png'),
+  'dry-grass': require('../../../assets/scenery/dry-grass.png'),
+  bones: require('../../../assets/scenery/bones.png'),
+  tent: require('../../../assets/scenery/tent.png'),
+  'snow-pine': require('../../../assets/scenery/snow-pine.png'),
+  'snow-rock': require('../../../assets/scenery/snow-rock.png'),
+  'snow-cliff': require('../../../assets/scenery/snow-cliff.png'),
+  'ice-spikes': require('../../../assets/scenery/ice-spikes.png'),
+  'burnt-tree': require('../../../assets/scenery/burnt-tree.png'),
+  'lava-rock': require('../../../assets/scenery/lava-rock.png'),
+  'lava-cliff': require('../../../assets/scenery/lava-cliff.png'),
+  'ember-vent': require('../../../assets/scenery/ember-vent.png'),
   cave: require('../../../assets/scenery/cave.png'),
   gate: require('../../../assets/scenery/gate.png'),
   pad: require('../../../assets/scenery/pad.png'),
@@ -200,11 +241,16 @@ export const scenery = {
 export const ground = {
   grass: require('../../../assets/scenery/ground/grass.jpg'),
   dirt: require('../../../assets/scenery/ground/dirt.jpg'),
+  sand: require('../../../assets/scenery/ground/sand.jpg'),
+  clay: require('../../../assets/scenery/ground/clay.jpg'),
+  snow: require('../../../assets/scenery/ground/snow.jpg'),
+  'frozen-earth': require('../../../assets/scenery/ground/frozen-earth.jpg'),
+  ash: require('../../../assets/scenery/ground/ash.jpg'),
+  cinder: require('../../../assets/scenery/ground/cinder.jpg'),
 } satisfies Record<string, Picture>;
 
 export const backgrounds = {
   mainMenu: require('../../../assets/backgrounds/main-menu/castle.jpg'),
-  campaignMap: require('../../../assets/backgrounds/enchanted-forest/map.jpg'),
 } satisfies Record<string, Picture>;
 
 export const worldCards: Record<string, Picture> = {
@@ -213,6 +259,18 @@ export const worldCards: Record<string, Picture> = {
   'frozen-mountains': require('../../../assets/backgrounds/frozen-mountains/card.jpg'),
   'volcanic-fortress': require('../../../assets/backgrounds/volcanic-fortress/card.jpg'),
 };
+
+/** Seen behind the levels of each world. */
+const worldMaps: Record<string, Picture> = {
+  'enchanted-forest': require('../../../assets/backgrounds/enchanted-forest/map.jpg'),
+  'desert-kingdom': require('../../../assets/backgrounds/desert-kingdom/map.jpg'),
+  'frozen-mountains': require('../../../assets/backgrounds/frozen-mountains/map.jpg'),
+  'volcanic-fortress': require('../../../assets/backgrounds/volcanic-fortress/map.jpg'),
+};
+
+export function getWorldMap(worldId: string): Picture {
+  return worldMaps[worldId] ?? backgrounds.mainMenu;
+}
 
 export function getWorldCard(worldId: string): Picture {
   return worldCards[worldId] ?? backgrounds.mainMenu;

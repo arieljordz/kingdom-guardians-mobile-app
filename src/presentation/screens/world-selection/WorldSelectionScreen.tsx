@@ -2,8 +2,7 @@ import { useRouter } from 'expo-router';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { getCatalog } from '@/content';
-import { upcomingWorlds } from '@/content/worlds/upcoming';
-import { summarizeLevels } from '@/domain/progression';
+import { isWorldUnlocked, summarizeLevels } from '@/domain/progression';
 import { WorldCard } from '@/presentation/components/cards/WorldCard';
 import { Screen } from '@/presentation/components/layout/Screen';
 import { isLargeScreen, spacing } from '@/presentation/theme';
@@ -24,28 +23,22 @@ export function WorldSelectionScreen() {
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.cards}
       >
-        {getCatalog().worlds.map((world) => (
+        {getCatalog().worlds.map((world, index, worlds) => (
           <WorldCard
             key={world.id}
             worldId={world.id}
             name={world.name}
             description={world.description}
-            progress={summarizeLevels(world.levelIds, levels)}
+            progress={
+              isWorldUnlocked(world.levelIds, levels)
+                ? summarizeLevels(world.levelIds, levels)
+                : null
+            }
+            previousName={worlds[index - 1]?.name}
             width={width}
             onPress={() =>
               router.push({ pathname: '/campaign/[worldId]', params: { worldId: world.id } })
             }
-          />
-        ))}
-        {upcomingWorlds.map((world) => (
-          <WorldCard
-            key={world.id}
-            worldId={world.id}
-            name={world.name}
-            description={world.description}
-            progress={null}
-            width={width}
-            onPress={() => undefined}
           />
         ))}
         <View />

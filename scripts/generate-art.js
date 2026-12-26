@@ -61,8 +61,12 @@ async function main() {
   const filters = process.argv.slice(2);
   const isWanted = (file) => filters.length === 0 || filters.some((part) => file.includes(part));
   await renderModels(MODELS.map(({ file }) => file).filter(isWanted));
-  if (filters.length > 0) return;
-  const kit = await createKit();
+  const allTools = await createKit();
+  const only =
+    (tool) =>
+    (file, ...rest) =>
+      isWanted(file) && tool(file, ...rest);
+  const kit = { ...allTools, save: only(allTools.save), savePixels: only(allTools.savePixels) };
   saveIcons(kit);
   saveTextures(kit);
   // These show the models, so they come last.

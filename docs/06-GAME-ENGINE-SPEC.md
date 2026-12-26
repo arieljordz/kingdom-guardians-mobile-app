@@ -94,6 +94,7 @@ For serialization and tests, provide explicit snapshot/clone helpers. Avoid expo
 - Held enemies do not move; slowed enemies move at reduced speed.
 - Flying units use a separate authored path or path class.
 - No general pathfinding is needed for fixed authored routes.
+- An enemy with `burrow` takes turns above and below the ground. Underground it keeps moving, but towers and the hero cannot target it, area hits do not reach it, and single shots that were already flying miss. A held enemy cannot dig until it is free.
 
 ### 6. Wave scheduler
 
@@ -173,7 +174,7 @@ Damage resolution pipeline:
 
 Status effects must define duration, tick interval, stacking policy (refresh, stack, replace or ignore), and source attribution. Avoid ambiguous stacking.
 
-Slow does not stack: an equal or stronger slow replaces the current one and restarts its duration; a weaker one is ignored.
+Slow does not stack: an equal or stronger slow replaces the current one and restarts its duration; a weaker one is ignored. Enemies with `isImmuneToSlow` are never slowed, but frost still damages them.
 
 ### 11. Hero simulation
 
@@ -198,6 +199,15 @@ Hero state includes health, position, destination, attack cooldown, target, abil
 - Below a set share of health the boss is enraged and uses the shorter cooldown.
 - Using Shield Wall on the boss during the warning cancels the attack and restarts the cooldown.
 - Special attacks update after the hero and before towers.
+
+### 11b. Hazards
+
+- A level may have hazards: freezing weather with a fixed position and radius. Each one cycles through cooldown, warning and strike.
+- The cooldown only runs while a wave is active, so nothing freezes while the player prepares. A warning that has started always runs to its end.
+- A strike stops every tower in its radius from firing for `freezeSeconds`, except towers that Rally is boosting at that moment.
+- Every hazard level keeps at least two pads out of reach. A test checks this.
+
+The order of one tick is: commands, waves, enemy movement, burrowing, hero, boss attacks, hazards, towers, projectiles, deaths, escapes, outcome.
 
 ### 12. Economy and game outcome
 
@@ -228,6 +238,8 @@ Use typed events such as:
 - `WaveStarted`
 - `WaveCompleted`
 - `HeroAbilityActivated`
+- `SpecialAttackWarning`, `SpecialAttackStruck`
+- `HazardWarning`, `HazardStruck`
 - `LevelWon`
 - `LevelLost`
 

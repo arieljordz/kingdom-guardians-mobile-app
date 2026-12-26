@@ -25,8 +25,10 @@ interface WorldCardProps {
   worldId: string;
   name: string;
   description: string;
-  /** Null for a world that is not in the game yet. */
+  /** Null while the world is locked. */
   progress: WorldProgress | null;
+  /** Name of the world that must be completed first. */
+  previousName: string | undefined;
   width: number;
   onPress: () => void;
 }
@@ -36,13 +38,13 @@ export function WorldCard({
   name,
   description,
   progress,
+  previousName,
   width,
   onPress,
 }: WorldCardProps) {
   const isLocked = progress === null;
-  const status = progress
-    ? `${progress.completedLevels} of ${progress.totalLevels} levels complete`
-    : 'Coming in a later update';
+  let status = previousName ? `Complete ${previousName} to unlock` : 'Locked';
+  if (progress) status = `${progress.completedLevels} of ${progress.totalLevels} levels complete`;
   const stars = progress ? `${progress.stars}/${progress.totalLevels * MAX_STARS}` : null;
 
   return (

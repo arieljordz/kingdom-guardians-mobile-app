@@ -37,10 +37,13 @@ export function getTutorialTip({ hud, selection, hasMovedHero }: TipContext): st
   return null;
 }
 
-export function getBossTip(hud: HudState): string | null {
-  return hud.bossWarning
-    ? `${hud.bossWarning} is coming! Use Shield Wall near the boss to cancel it.`
-    : null;
+/** What to do about an attack that is about to land. Bosses come first, because they hit harder. */
+export function getWarningTip({ bossWarning, hazardWarning }: HudState): string | null {
+  if (bossWarning) return `${bossWarning} is coming! Use Shield Wall near the boss to cancel it.`;
+  if (hazardWarning) {
+    return `${hazardWarning} is coming! Use Rally near the marked towers so they do not freeze.`;
+  }
+  return null;
 }
 
 /** Enemy types and totals of the wave that can be started next. Empty during a wave. */
