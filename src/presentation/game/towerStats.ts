@@ -14,7 +14,7 @@ const STATS: readonly {
   label: string;
   read: (tier: TowerTier) => string | null;
 }[] = [
-  { icon: 'damage', label: 'Damage', read: (tier) => `${tier.damage}` },
+  { icon: 'damage', label: 'Damage', read: (tier) => formatNumber(tier.damage) },
   {
     icon: 'cooldown',
     label: 'Shots per second',
@@ -33,15 +33,33 @@ const STATS: readonly {
   },
 ];
 
-/** A tower's stats at a level from 1 to 3, next to what the following level offers. */
-export function getTowerStatList(definition: TowerDefinition, level: number): TowerStat[] {
-  const tier = definition.tiers[level - 1];
-  const nextTier = definition.tiers[level];
-  if (!tier) return [];
-  return STATS.flatMap(({ icon, label, read }) => {
+/** Only reinforcing changes it, so only towers that can be reinforced show it. */
+const SLOW_TIME: (typeof STATS)[number] = {
+  icon: 'cooldown',
+  label: 'Slow lasts',
+  read: (tier) => (tier.slow ? `${formatNumber(tier.slow.durationSeconds)}s` : null),
+};
+
+function formatNumber(value: number): string {
+  return `${Math.round(value * 10) / 10}`;
+}
+
+/** Stats next to what they become. */
+export function compareTiers(
+  tier: TowerTier,
+  nextTier: TowerTier | undefined,
+  isReinforcement = false,
+): TowerStat[] {
+  return (isReinforcement ? [...STATS, SLOW_TIME] : STATS).flatMap(({ icon, label, read }) => {
     const value = read(tier);
     if (value === null) return [];
     const next = nextTier ? read(nextTier) : null;
     return { icon, label, value, next: next === value ? null : next };
   });
+}
+
+/** A tower's stats at a level from 1 to 3, next to what the following level offers. */
+export function getTowerStatList(definition: TowerDefinition, level: number): TowerStat[] {
+  const tier = definition.tiers[level - 1];
+  return tier ? compareTiers(tier, definition.tiers[level]) : [];
 }

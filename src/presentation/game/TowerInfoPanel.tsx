@@ -15,7 +15,7 @@ import { FantasyPanel } from '@/presentation/components/panels/FantasyPanel';
 import { borderWidth, colors, enter, getTowerArt, radius, spacing } from '@/presentation/theme';
 
 import { HUD, type BattleLayout } from './battleLayout';
-import { getTowerStatList, type TowerStat } from './towerStats';
+import { compareTiers, type TowerStat } from './towerStats';
 
 const POLICY_LABELS: Record<TargetingPolicy, string> = {
   first: 'First',
@@ -88,13 +88,14 @@ export function TowerInfoPanel({
             </GameText>
             <GameText isHud variant="small">
               Level {tower.level} of {definition.tiers.length}
+              {tower.reinforcements > 0 && `, reinforced ${tower.reinforcements}×`}
             </GameText>
           </View>
           <IconButton accessibilityLabel="Close" icon="close" size={40} onPress={onClose} />
         </View>
         <ScrollView style={styles.scroll} contentContainerStyle={styles.body}>
           <View style={styles.stats}>
-            {getTowerStatList(definition, tower.level).map((stat) => (
+            {compareTiers(tower.tier, upgrade?.tier, upgrade?.isReinforcement).map((stat) => (
               <Stat key={stat.label} {...stat} />
             ))}
           </View>
@@ -136,7 +137,7 @@ export function TowerInfoPanel({
             />
           ) : (
             <PrimaryButton
-              label="Upgrade"
+              label={upgrade?.isReinforcement ? 'Reinforce' : 'Upgrade'}
               detail={upgradeDetail}
               disabled={!upgrade || missingGold > 0}
               containerStyle={styles.mainAction}

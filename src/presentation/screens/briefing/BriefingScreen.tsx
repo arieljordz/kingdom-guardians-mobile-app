@@ -2,7 +2,8 @@ import { useRouter } from 'expo-router';
 import { Image, ScrollView, StyleSheet, View } from 'react-native';
 
 import { getCatalog } from '@/content';
-import type { LevelDefinition } from '@/content/schemas/level';
+import type { BattleDefinition } from '@/content/schemas/endless';
+import { countBattleWaves } from '@/domain/waves';
 import { GameText } from '@/presentation/components/GameText';
 import { PrimaryButton } from '@/presentation/components/buttons/PrimaryButton';
 import { Icon } from '@/presentation/components/icons/Icon';
@@ -18,8 +19,9 @@ import {
   type IconName,
 } from '@/presentation/theme';
 
-export function BriefingScreen({ level }: { level: LevelDefinition }) {
+export function BriefingScreen({ level }: { level: BattleDefinition }) {
   const router = useRouter();
+  const waves = countBattleWaves(level);
   const hero = getCatalog().heroes.find(({ id }) => id === level.hero.heroId);
 
   return (
@@ -41,7 +43,7 @@ export function BriefingScreen({ level }: { level: LevelDefinition }) {
           <ScrollView contentContainerStyle={styles.section}>
             <GameText tone="onParchment">{level.briefing}</GameText>
             <View style={styles.facts}>
-              <Fact icon="wave" text={`${level.waves.length} waves`} />
+              <Fact icon="wave" text={waves === null ? 'Endless waves' : `${waves} waves`} />
               <Fact icon="gold" text={`${level.startingGold} gold`} />
               <Fact icon="lives" text={`${level.startingLives} lives`} />
             </View>

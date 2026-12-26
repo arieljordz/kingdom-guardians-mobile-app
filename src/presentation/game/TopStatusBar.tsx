@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { getCampaignOrder } from '@/content';
-import type { LevelDefinition } from '@/content/schemas/level';
+import type { BattleDefinition } from '@/content/schemas/endless';
 import type { GameCommand } from '@/engine/commands';
 import { GameText } from '@/presentation/components/GameText';
 import { IconButton } from '@/presentation/components/buttons/IconButton';
@@ -16,7 +16,7 @@ import type { BattleLayout } from './battleLayout';
 import { getWaveStatus, type HudState } from './hud';
 
 interface TopStatusBarProps {
-  level: LevelDefinition;
+  level: BattleDefinition;
   hud: HudState;
   layout: BattleLayout;
   /** The hero's portrait and health. */
@@ -27,13 +27,15 @@ interface TopStatusBarProps {
 }
 
 export function TopStatusBar({ level, hud, layout, hero, tip, dispatch }: TopStatusBarProps) {
-  const levelNumber = getCampaignOrder().indexOf(level.id) + 1;
+  const title = level.endless
+    ? level.name
+    : `Level ${getCampaignOrder().indexOf(level.id) + 1}: ${level.name}`;
   const buttonSize = layout.controlSize === 'large' ? 60 : MIN_TOUCH_SIZE;
   const isBeside = layout.statusPlace === 'side';
   const status = tip ?? (
     <TooltipPanel style={styles.status}>
       <GameText isHud variant="small" tone="secondary" numberOfLines={isBeside ? 3 : 1}>
-        {getWaveStatus(hud) ?? `Level ${levelNumber}: ${level.name}`}
+        {getWaveStatus(hud) ?? title}
       </GameText>
     </TooltipPanel>
   );

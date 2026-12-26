@@ -10,6 +10,7 @@ Static game content (worlds, levels, waves, towers, enemies, heroes and maps) sh
 ```text
 player_profile 1──1 player_settings
 player_profile 1──* level_progress
+player_profile 1──* endless_records
 world_content   1──* level_content (static files; not required as DB tables)
 level_content   1──* level_progress (by stable level_id)
 ```
@@ -76,6 +77,22 @@ CREATE INDEX IF NOT EXISTS idx_level_progress_unlocked
   ON level_progress(player_id, unlocked);
 ```
 
+Migration 2 adds the best run of each endless map. A map has no row until a run completes a wave. Whether a map is open is not stored, because it follows from the completed levels of its world.
+
+```sql
+CREATE TABLE endless_records (
+  player_id TEXT NOT NULL,
+  map_id TEXT NOT NULL,
+  best_waves INTEGER NOT NULL CHECK (best_waves > 0),
+  best_score INTEGER NOT NULL CHECK (best_score >= 0),
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (player_id, map_id),
+  FOREIGN KEY (player_id) REFERENCES player_profile(id) ON DELETE CASCADE
+);
+```
+
+A run replaces the record if it has more waves, or as many waves and a higher score. It is saved after every completed wave and again when it ends, which is safe to repeat.
+
 ### 4. Seed and first-run behavior
 
 1. Apply migrations in ascending version order.
@@ -137,4 +154,4 @@ After successful completion:
 
 ### 8. Data reset
 
-Provide an explicit reset flow with confirmation. Delete progress and statistics transactionally and re-run first-run initialization. Settings are kept, so a player who muted the game stays muted. Clearly warn that offline-only progress cannot be recovered after deletion.
+Provide an explicit reset flow with confirmation. Delete progress, endless records and statistics transactionally and re-run first-run initialization. Settings are kept, so a player who muted the game stays muted. Clearly warn that offline-only progress cannot be recovered after deletion.

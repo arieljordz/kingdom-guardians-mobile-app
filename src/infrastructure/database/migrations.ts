@@ -61,6 +61,20 @@ export const migrations: readonly Migration[] = [
       CREATE INDEX idx_level_progress_unlocked ON level_progress(player_id, unlocked);
     `,
   },
+  {
+    version: 2,
+    sql: `
+      CREATE TABLE endless_records (
+        player_id TEXT NOT NULL,
+        map_id TEXT NOT NULL,
+        best_waves INTEGER NOT NULL CHECK (best_waves > 0),
+        best_score INTEGER NOT NULL CHECK (best_score >= 0),
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (player_id, map_id),
+        FOREIGN KEY (player_id) REFERENCES player_profile(id) ON DELETE CASCADE
+      );
+    `,
+  },
 ];
 
 const versionRows = z.array(z.object({ version: z.number().int() }));

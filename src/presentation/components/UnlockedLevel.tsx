@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
-import { findLevel } from '@/content';
-import type { LevelDefinition } from '@/content/schemas/level';
+import { findBattle, isEndlessMapUnlocked } from '@/content';
+import type { BattleDefinition } from '@/content/schemas/endless';
 import { useProgressStore } from '@/store/progressStore';
 
 import { GameText } from './GameText';
@@ -11,19 +11,26 @@ import { FantasyPanel } from './panels/FantasyPanel';
 
 interface UnlockedLevelProps {
   levelId: string;
-  children: (level: LevelDefinition) => ReactNode;
+  children: (level: BattleDefinition) => ReactNode;
 }
 
-/** Shows a level only if it exists and is unlocked, however the player got here. */
+/** Shows a level or an endless map only if it exists and is unlocked, however the player got here. */
 export function UnlockedLevel({ levelId, children }: UnlockedLevelProps) {
-  const isUnlocked = useProgressStore((state) => state.levels.get(levelId)?.isUnlocked ?? false);
-  const level = findLevel(levelId);
+  const level = findBattle(levelId);
+  const isEndless = level?.endless !== undefined;
+  const isUnlocked = useProgressStore(({ levels }) =>
+    isEndless ? isEndlessMapUnlocked(levelId, levels) : levels.get(levelId)?.isUnlocked,
+  );
   if (!level) return <NotFound what="Level" />;
   if (!isUnlocked) {
     return (
       <Screen title={level.name}>
         <FantasyPanel>
-          <GameText>This level is locked. Complete the level before it first.</GameText>
+          <GameText>
+            {isEndless
+              ? 'This map is locked. Complete every level of its world first.'
+              : 'This level is locked. Complete the level before it first.'}
+          </GameText>
         </FantasyPanel>
       </Screen>
     );

@@ -77,6 +77,8 @@ All four worlds have five levels. World 1 was the MVP; the others followed on 20
 
 A world opens when the last level of the one before it is completed.
 
+An endless map for each world is planned as an update after 1.0. See [11-ENDLESS-MODE.md](11-ENDLESS-MODE.md).
+
 Each world should introduce one or two new mechanics. Each level should have a clear difficulty purpose: teach, reinforce, test, combine, or boss encounter.
 
 ### 7. Tower roster

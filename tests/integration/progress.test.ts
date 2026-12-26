@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import type { LevelResult } from '@/domain/progression';
 import { migrations, runMigrations } from '@/infrastructure/database/migrations';
 import { DEFAULT_SETTINGS } from '@/domain/settings';
+import { EndlessRepository } from '@/infrastructure/repositories/EndlessRepository';
 import { ProgressRepository } from '@/infrastructure/repositories/ProgressRepository';
 
 import { SettingsRepository } from '@/infrastructure/repositories/SettingsRepository';
@@ -56,15 +57,30 @@ describe('migrations', () => {
   it('roll back completely when one fails, and keep existing data', async () => {
     const { database, find } = await open();
     const broken = {
-      version: 2,
+      version: migrations.length + 1,
       sql: 'CREATE TABLE extra (id TEXT); INSERT INTO missing_table VALUES (1);',
     };
     await expect(runMigrations(database, [...migrations, broken])).rejects.toThrow();
     expect(await database.all("SELECT name FROM sqlite_master WHERE name = 'extra'")).toHaveLength(
       0,
     );
-    expect(await database.all('SELECT version FROM schema_migrations')).toHaveLength(1);
+    expect(await database.all('SELECT version FROM schema_migrations')).toHaveLength(
+      migrations.length,
+    );
     expect(await find('one')).toMatchObject({ isUnlocked: true });
+  });
+
+  it('keep the progress of a player who updates from the first version', async () => {
+    const database = new NodeDatabase();
+    await runMigrations(database, migrations.slice(0, 1));
+    await database.run("INSERT INTO player_profile (id) VALUES ('p')");
+    await database.run(
+      "INSERT INTO level_progress (player_id, level_id, unlocked, completed) VALUES ('p', 'one', 1, 1)",
+    );
+    const { find } = await open(database);
+    expect(await find('one')).toMatchObject({ isCompleted: true });
+    expect(await find('two')).toMatchObject({ isUnlocked: true });
+    expect(await new EndlessRepository(database).getAll()).toEqual([]);
   });
 
   it('refuse save data from a newer version', async () => {
@@ -154,6 +170,45 @@ describe('saving results', () => {
     const { repository, find } = await open();
     for (const levelId of ORDER) await repository.saveResult(victory(levelId));
     expect(await find('three')).toMatchObject({ isCompleted: true });
+  });
+});
+
+describe('endless records', () => {
+  const run = (wavesCompleted: number, score: number, mapId = 'map') =>
+    ({ outcome: 'endless', mapId, wavesCompleted, score }) as const;
+
+  it('keep the most waves, and then the highest score', async () => {
+    const { database } = await open();
+    const endless = new EndlessRepository(database);
+    const best = async () => (await endless.getAll())[0];
+    await endless.save(run(5, 100));
+    await endless.save(run(4, 900));
+    await endless.save(run(5, 90));
+    expect(await best()).toEqual({ mapId: 'map', bestWaves: 5, bestScore: 100 });
+    await endless.save(run(5, 120));
+    expect(await best()).toMatchObject({ bestWaves: 5, bestScore: 120 });
+    // More waves win even with a lower score.
+    await endless.save(run(6, 80));
+    expect(await best()).toMatchObject({ bestWaves: 6, bestScore: 80 });
+  });
+
+  it('are separate for each map, and skip runs without a completed wave', async () => {
+    const { database } = await open();
+    const endless = new EndlessRepository(database);
+    await endless.save(run(3, 10, 'first'));
+    await endless.save(run(7, 20, 'second'));
+    await endless.save(run(0, 50, 'third'));
+    expect((await endless.getAll()).map(({ mapId }) => mapId).sort()).toEqual(['first', 'second']);
+  });
+
+  it('do not touch the campaign, and are deleted with it', async () => {
+    const { database, repository } = await open();
+    const endless = new EndlessRepository(database);
+    const before = await repository.getAll();
+    await endless.save(run(12, 300));
+    expect(await repository.getAll()).toEqual(before);
+    await repository.reset();
+    expect(await endless.getAll()).toEqual([]);
   });
 });
 

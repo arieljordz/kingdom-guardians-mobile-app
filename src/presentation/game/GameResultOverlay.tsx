@@ -2,25 +2,31 @@ import { Image, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { findLevel, getCampaignOrder, getCatalog } from '@/content';
-import type { LevelDefinition } from '@/content/schemas/level';
-import { getNextLevelId, summarizeLevels } from '@/domain/progression';
+import type { BattleDefinition } from '@/content/schemas/endless';
+import { isNewRecord, type EndlessRecord, type EndlessResult } from '@/domain/endless';
+import { getNextLevelId, summarizeLevels, type LevelResult } from '@/domain/progression';
 import { GameText } from '@/presentation/components/GameText';
 import { PrimaryButton } from '@/presentation/components/buttons/PrimaryButton';
 import { SecondaryButton } from '@/presentation/components/buttons/SecondaryButton';
 import { Icon } from '@/presentation/components/icons/Icon';
 import { ModalPanel } from '@/presentation/components/panels/ModalPanel';
 import { ProgressBar } from '@/presentation/components/progress/ProgressBar';
+import { WaveBadges } from '@/presentation/components/progress/WaveBadges';
 import { StarRating } from '@/presentation/components/progress/StarRating';
 import { enter, getEnemyArt, spacing, type IconName } from '@/presentation/theme';
 import { useProgressStore } from '@/store/progressStore';
 import { useSettingsStore } from '@/store/settingsStore';
 
+import type { EnemyLeak } from '@/application/GameSession';
+
 import { describeDefeat } from './defeat';
-import type { FinishedLevel } from './useSaveResult';
+import type { FinishedLevel, SaveStatus } from './useSaveResult';
 
 interface GameResultOverlayProps {
-  level: LevelDefinition;
+  level: BattleDefinition;
   finished: FinishedLevel;
+  /** The best endless run before this one. */
+  previousRecord: EndlessRecord | undefined;
   onRetrySave: () => void;
   /** Null after the last level. */
   onNextLevel: (() => void) | null;
@@ -31,6 +37,7 @@ interface GameResultOverlayProps {
 export function GameResultOverlay({
   level,
   finished,
+  previousRecord,
   onRetrySave,
   onNextLevel,
   onRestart,
@@ -39,10 +46,12 @@ export function GameResultOverlay({
   const { result, saveStatus } = finished;
   const isVictory = result.outcome === 'victory';
   const canContinue = isVictory && onNextLevel !== null;
+  let title = isVictory ? 'Victory' : 'The kingdom has fallen';
+  if (result.outcome === 'endless') title = 'The run is over';
 
   return (
     <ModalPanel
-      title={isVictory ? 'Victory' : 'The kingdom has fallen'}
+      title={title}
       width={520}
       footer={
         <>
@@ -58,7 +67,7 @@ export function GameResultOverlay({
             <SecondaryButton label="Play again" icon="restart" onPress={onRestart} />
           ) : (
             <PrimaryButton
-              label={isVictory ? 'Play again' : 'Try again'}
+              label={result.outcome === 'defeat' ? 'Try again' : 'Play again'}
               icon="restart"
               onPress={onRestart}
             />
@@ -67,11 +76,18 @@ export function GameResultOverlay({
         </>
       }
     >
-      {isVictory ? (
-        <VictoryDetails level={level} finished={finished} />
-      ) : (
-        <DefeatDetails finished={finished} />
+      {result.outcome === 'endless' && (
+        <RunDetails level={level} result={result} previousRecord={previousRecord} />
       )}
+      {result.outcome === 'victory' && (
+        <VictoryDetails level={level} result={result} saveStatus={saveStatus} />
+      )}
+      {result.outcome === 'defeat' && (
+        <View style={styles.facts}>
+          <Fact icon="crown" label="Score" value={result.score} />
+        </View>
+      )}
+      {!isVictory && <DefeatCause leaks={finished.leaks} />}
       {saveStatus === 'saving' && <GameText align="center">Saving…</GameText>}
       {saveStatus === 'failed' && (
         <View accessibilityRole="alert" style={styles.problem}>
@@ -83,8 +99,39 @@ export function GameResultOverlay({
   );
 }
 
-function VictoryDetails({ level, finished }: { level: LevelDefinition; finished: FinishedLevel }) {
-  const { result, saveStatus } = finished;
+interface RunDetailsProps {
+  level: BattleDefinition;
+  result: EndlessResult;
+  previousRecord: EndlessRecord | undefined;
+}
+
+function RunDetails({ level, result, previousRecord }: RunDetailsProps) {
+  const isRecord = isNewRecord(result, previousRecord);
+  const best = Math.max(previousRecord?.bestWaves ?? 0, result.wavesCompleted);
+  return (
+    <>
+      <View style={styles.facts}>
+        <Fact icon="wave" label="Waves completed" value={result.wavesCompleted} />
+        <Fact icon="crown" label="Score" value={result.score} />
+        <Fact icon="star" label="Best run, waves" value={best} />
+      </View>
+      {level.endless && <WaveBadges waves={level.endless.badgeWaves} best={best} />}
+      {isRecord && (
+        <GameText variant="cardTitle" tone="gold" align="center">
+          New record!
+        </GameText>
+      )}
+    </>
+  );
+}
+
+interface VictoryDetailsProps {
+  level: BattleDefinition;
+  result: LevelResult;
+  saveStatus: SaveStatus;
+}
+
+function VictoryDetails({ level, result, saveStatus }: VictoryDetailsProps) {
   const hasReducedEffects = useSettingsStore((state) => state.settings.hasReducedEffects);
   const levels = useProgressStore((state) => state.levels);
   const best = levels.get(level.id)?.bestScore ?? 0;
@@ -117,25 +164,19 @@ function VictoryDetails({ level, finished }: { level: LevelDefinition; finished:
   );
 }
 
-function DefeatDetails({ finished: { result, leaks } }: { finished: FinishedLevel }) {
+function DefeatCause({ leaks }: { leaks: readonly EnemyLeak[] }) {
   const cause = describeDefeat(leaks);
+  if (!cause) return null;
   return (
-    <>
-      <View style={styles.facts}>
-        <Fact icon="crown" label="Score" value={result.score} />
+    <View style={styles.cause}>
+      <Image accessible={false} source={getEnemyArt(cause.enemyId)} style={styles.enemy} />
+      <View style={styles.causeText}>
+        <GameText variant="cardTitle" tone="primary">
+          {cause.summary}
+        </GameText>
+        <GameText variant="label">{cause.advice}</GameText>
       </View>
-      {cause && (
-        <View style={styles.cause}>
-          <Image accessible={false} source={getEnemyArt(cause.enemyId)} style={styles.enemy} />
-          <View style={styles.causeText}>
-            <GameText variant="cardTitle" tone="primary">
-              {cause.summary}
-            </GameText>
-            <GameText variant="label">{cause.advice}</GameText>
-          </View>
-        </View>
-      )}
-    </>
+    </View>
   );
 }
 

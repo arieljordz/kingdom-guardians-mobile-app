@@ -82,6 +82,8 @@ export interface TowerState {
   readonly padId: string;
   readonly position: Vec2;
   tierIndex: number;
+  /** Bought after the highest level, in endless battles only. */
+  reinforcements: number;
   targeting: TargetingPolicy;
   targetId: string | null;
   cooldownSeconds: number;

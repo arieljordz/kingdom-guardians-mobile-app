@@ -1,7 +1,9 @@
+import type { BattleDefinition, EndlessRules } from '@/content/schemas/endless';
 import type { EnemyDefinition } from '@/content/schemas/enemy';
 import type { HeroDefinition } from '@/content/schemas/hero';
-import type { HazardDefinition, LevelDefinition } from '@/content/schemas/level';
+import type { HazardDefinition } from '@/content/schemas/level';
 import type { TowerDefinition } from '@/content/schemas/tower';
+import { countBattleWaves, getBattleWave, type BattleWave } from '@/domain/waves';
 
 import type { Vec2 } from './math/geometry';
 import { createRoute, type Route } from './math/route';
@@ -16,6 +18,8 @@ export interface PlannedSpawn {
 export interface PlannedWave {
   readonly id: string;
   readonly countdownSeconds: number;
+  readonly healthMultiplier: number;
+  readonly livesReward: number;
   /** In spawn order. */
   readonly spawns: readonly PlannedSpawn[];
 }
@@ -49,17 +53,22 @@ export interface LevelPlan {
   readonly routes: ReadonlyMap<string, Route>;
   readonly pads: ReadonlyMap<string, PlannedPad>;
   readonly towers: ReadonlyMap<string, TowerDefinition>;
-  readonly waves: readonly PlannedWave[];
+  /** Null when the waves never end. */
+  readonly totalWaves: number | null;
+  /** A wave by its index from 0, or undefined after the last one. */
+  readonly getWave: (index: number) => PlannedWave | undefined;
+  /** Set only for endless battles. */
+  readonly endless: EndlessRules | null;
   readonly hazards: readonly PlannedHazard[];
 }
 
-export function createLevelPlan(level: LevelDefinition, content: EngineContent): LevelPlan {
+export function createLevelPlan(level: BattleDefinition, content: EngineContent): LevelPlan {
   const enemiesById = new Map(content.enemies.map((enemy) => [enemy.id, enemy]));
   const routes = new Map(
     level.paths.map((path) => [path.id, createRoute(path.waypoints.map(normalizedToMap))]),
   );
 
-  const waves = level.waves.map((wave) => {
+  const planWave = (wave: BattleWave): PlannedWave => {
     const spawns: PlannedSpawn[] = [];
     let clock = 0;
     for (const group of wave.groups) {
@@ -74,8 +83,20 @@ export function createLevelPlan(level: LevelDefinition, content: EngineContent):
         spawns.push({ timeSeconds: clock, enemy, pathId: group.pathId });
       }
     }
-    return { id: wave.id, countdownSeconds: wave.countdownSeconds, spawns };
-  });
+    const { id, countdownSeconds, healthMultiplier, livesReward } = wave;
+    return { id, countdownSeconds, healthMultiplier, livesReward, spawns };
+  };
+  // Endless waves are planned once each, when the engine first asks for them.
+  const plannedWaves: (PlannedWave | undefined)[] = [];
+  const getWave = (index: number) => {
+    if (!plannedWaves[index]) {
+      const wave = getBattleWave(level, index + 1);
+      if (wave) plannedWaves[index] = planWave(wave);
+    }
+    return plannedWaves[index];
+  };
+  // Finds mistakes in the authored waves before the battle starts.
+  level.waves.forEach((_, index) => getWave(index));
 
   const hero = content.heroes.find(({ id }) => id === level.hero.heroId);
   if (!hero) throw new Error(`Unknown hero "${level.hero.heroId}" in level "${level.id}"`);
@@ -98,7 +119,9 @@ export function createLevelPlan(level: LevelDefinition, content: EngineContent):
       ]),
     ),
     towers: new Map(content.towers.map((tower) => [tower.id, tower])),
-    waves,
+    totalWaves: countBattleWaves(level),
+    getWave,
+    endless: level.endless?.rules ?? null,
     hazards: (level.hazards ?? []).map((hazard) => ({
       ...hazard,
       position: normalizedToMap(hazard.position),

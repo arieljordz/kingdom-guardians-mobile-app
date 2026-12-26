@@ -18,7 +18,7 @@ import {
   type SharedValue,
 } from 'react-native-reanimated';
 
-import type { LevelDefinition } from '@/content/schemas/level';
+import type { BattleDefinition } from '@/content/schemas/endless';
 import type { Vec2 } from '@/engine/math/geometry';
 import { screenToMap, type Viewport } from '@/engine/math/viewport';
 import type { TowerSnapshot } from '@/engine/snapshot';
@@ -41,7 +41,7 @@ import { createTerrainImage, createTerrainPicture } from './terrainPicture';
 import { getTowerColor } from './towerLooks';
 
 interface BattlefieldCanvasProps {
-  level: LevelDefinition;
+  level: BattleDefinition;
   art: BattleArt;
   size: { width: number; height: number };
   viewport: Viewport;

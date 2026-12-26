@@ -79,7 +79,7 @@ The schedule assumes one primary developer using Claude Code as an assistant. Re
 
 ### After 1.0 — Endless mode
 - Build the approved design in [11-ENDLESS-MODE.md](11-ENDLESS-MODE.md), starting with the forest map.
-- Playtest the forest map before adding the other three.
+- Playtest the forest map before adding the other three. The forest map is built since 2026-12-26.
 
 ### Milestones
 

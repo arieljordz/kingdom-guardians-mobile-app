@@ -1,5 +1,6 @@
 import { getCatalog } from '@/content';
-import type { LevelDefinition } from '@/content/schemas/level';
+import type { BattleDefinition } from '@/content/schemas/endless';
+import { getBattleGroups, getBattleWave } from '@/domain/waves';
 import type { Selection } from '@/store/battlefieldStore';
 
 import type { HudState } from './hud';
@@ -47,10 +48,10 @@ export function getWarningTip({ bossWarning, hazardWarning }: HudState): string 
 }
 
 /** Enemy types and totals of the wave that can be started next. Empty during a wave. */
-export function getWaveEnemies(level: LevelDefinition, hud: HudState) {
+export function getWaveEnemies(level: BattleDefinition, hud: HudState) {
   if (hud.waveStatus !== 'waiting' && hud.waveStatus !== 'countdown') return [];
   const totals = new Map<string, number>();
-  for (const { enemyId, count } of level.waves[hud.waveNumber - 1]?.groups ?? []) {
+  for (const { enemyId, count } of getBattleWave(level, hud.waveNumber)?.groups ?? []) {
     totals.set(enemyId, (totals.get(enemyId) ?? 0) + count);
   }
   const { enemies } = getCatalog();
@@ -61,15 +62,15 @@ export function getWaveEnemies(level: LevelDefinition, hud: HudState) {
 }
 
 /** The next wave in words, for screen readers. */
-export function getWavePreview(level: LevelDefinition, hud: HudState): string | null {
+export function getWavePreview(level: BattleDefinition, hud: HudState): string | null {
   const groups = getWaveEnemies(level, hud);
   if (groups.length === 0) return null;
   return `Next wave: ${groups.map(({ enemy, count }) => `${count} × ${enemy.name}`).join(', ')}`;
 }
 
 /** Every enemy in a level, in order of first appearance. */
-export function getLevelEnemies(level: LevelDefinition) {
-  const ids = new Set(level.waves.flatMap((wave) => wave.groups.map((group) => group.enemyId)));
+export function getLevelEnemies(level: BattleDefinition) {
+  const ids = new Set(getBattleGroups(level).map(({ enemyId }) => enemyId));
   const { enemies } = getCatalog();
   return Array.from(ids).flatMap((id) => enemies.find((enemy) => enemy.id === id) ?? []);
 }

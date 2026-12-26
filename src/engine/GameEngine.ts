@@ -1,4 +1,4 @@
-import type { LevelDefinition } from '@/content/schemas/level';
+import type { BattleDefinition } from '@/content/schemas/endless';
 
 import type { GameCommand, GameplayCommand } from './commands';
 import type { GameEvent } from './events';
@@ -34,7 +34,7 @@ export class GameEngine {
   private paused = false;
   private currentSpeed: GameSpeed = 1;
 
-  constructor(level: LevelDefinition, content: EngineContent) {
+  constructor(level: BattleDefinition, content: EngineContent) {
     this.plan = createLevelPlan(level, content);
     this.state = {
       phase: 'ready',

@@ -1,7 +1,7 @@
 # Endless Mode
 ## Kingdom Guardians
 
-Status: **design approved on 2026-12-26, not built.** It ships in an update after 1.0.
+Status: **the forest map is built and waits for its playtest.** The other three maps are not built. The design was approved on 2026-12-26 and ships in an update after 1.0, so do not release a build with only some of the maps.
 
 ### 1. Goal
 
@@ -56,15 +56,17 @@ The early bonus and reinforcing exist only in endless mode.
 
 ### 7. Technical notes
 
-- Levels allow 3 to 6 authored waves and the engine plans them all before the battle, so endless needs its own source of waves.
-- Records need a new database migration. `level_progress` has no field for waves.
-- Generated waves stay deterministic, so the bot in the tests can check the balance.
+- Each map is one file in `src/content/endless/`, checked by `schemas/endless.ts`. It holds the rules for waves, growth, gold and reinforcing.
+- `findBattle` turns a map and its level into a `BattleDefinition`, which the engine and the battle screens accept like a level. Its `waves` are empty: read waves through `src/domain/waves.ts`.
+- `src/domain/endless.ts` holds reinforcing, unlocking and the rule for records.
+- Records are in the `endless_records` table, added by migration 2.
+- Add a map by writing its file and listing it in `src/content/endless/index.ts`. The card appears by itself. Elites still need support in the engine and the art.
 
 ### 8. Build order
 
 1. Engine rules with tests: generated waves, reinforcing, returned lives and the early bonus.
 2. Records, through the new migration.
-3. The forest map, its card and results screen, balanced with the bot.
+3. The forest map, its card and results screen, balanced with the bot. **Steps 1 to 3 were done on 2026-12-26.**
 4. Playtest of the forest map by the owner.
 5. The other three maps, including the two elites.
 
@@ -73,4 +75,21 @@ All four maps ship in the same update.
 ### 9. Risks and open values
 
 - Reinforcing could make runs drag on, or make one tower the only sensible choice. The bot catches part of this; the playtest matters more.
-- To be tuned: reinforcement prices, the slow limit, the early bonus, health growth, enemy counts, and which enemies become elites.
+- Still open: which enemies become elites.
+
+### 10. Balance of the forest map
+
+A bot plays without Sir Aldric and starts no wave early, unless noted. Times are at 1x.
+
+| Defense | Waves completed | Minutes |
+|---|---:|---:|
+| Mixed towers | 23 | 29 |
+| Mixed towers, every wave started early | 23 | 25 |
+| Mixed towers, never reinforced | 19 | 25 |
+| Only archers | 19 | 26 |
+| Only mages | 18 | 20 |
+| Three towers | 16 | 21 |
+
+- **Runs are longer than the goal** in section 3. Players without a plan may lose sooner, so judge this in the playtest.
+- **No bot reached wave 30.** Its best result was 24, so check whether the third badge is possible with the hero.
+- To make runs shorter, raise `healthGrowth` or start it earlier.

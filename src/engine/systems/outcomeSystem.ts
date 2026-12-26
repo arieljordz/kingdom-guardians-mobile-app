@@ -11,12 +11,13 @@ export function resolveOutcome(state: GameState, plan: LevelPlan, emit: EmitEven
   }
 
   const { wave } = state;
-  const current = plan.waves[wave.index];
+  const current = plan.getWave(wave.index);
   if (wave.status !== 'active' || !current) return;
   if (wave.spawnedCount < current.spawns.length || state.enemies.size > 0) return;
 
   emit({ type: 'WaveCompleted', waveId: current.id });
-  const next = plan.waves[wave.index + 1];
+  returnLives(state, plan, current.livesReward, emit);
+  const next = plan.getWave(wave.index + 1);
   if (next) {
     wave.index++;
     wave.status = 'countdown';
@@ -26,4 +27,12 @@ export function resolveOutcome(state: GameState, plan: LevelPlan, emit: EmitEven
     state.phase = 'victory';
     emit({ type: 'LevelWon' });
   }
+}
+
+/** Never gives more lives than the battle started with. */
+function returnLives(state: GameState, plan: LevelPlan, reward: number, emit: EmitEvent): void {
+  const lives = Math.min(state.lives + reward, plan.startingLives);
+  if (lives === state.lives) return;
+  state.lives = lives;
+  emit({ type: 'LifeChanged', lives });
 }

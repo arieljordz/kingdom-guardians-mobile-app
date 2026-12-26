@@ -75,6 +75,7 @@ export class ProgressRepository {
   async reset(): Promise<void> {
     await this.database.transaction(async () => {
       await this.database.run('DELETE FROM level_progress');
+      await this.database.run('DELETE FROM endless_records');
       await this.database.run('DELETE FROM player_statistics');
       await this.ensurePlayer();
     });

@@ -1,11 +1,11 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import type { LevelProgress } from '@/domain/progression';
 import { GameText } from '@/presentation/components/GameText';
-import { PressableScale } from '@/presentation/components/buttons/PressableScale';
-import { Icon } from '@/presentation/components/icons/Icon';
 import { describeStars, StarRating } from '@/presentation/components/progress/StarRating';
-import { borderWidth, colors, radius, shadows, spacing, typography } from '@/presentation/theme';
+import { typography } from '@/presentation/theme';
+
+import { MarkerFrame } from './MarkerFrame';
 
 interface LevelMarkerProps {
   number: number;
@@ -17,9 +17,6 @@ interface LevelMarkerProps {
   isNext: boolean;
   onPress: () => void;
 }
-
-export const MARKER_SIZE = 60;
-export const MARKER_WIDTH = 142;
 
 export function LevelMarker({
   number,
@@ -36,69 +33,26 @@ export function LevelMarker({
   if (isLocked) status = previousName ? `Complete ${previousName} first` : 'Locked';
   else if (isCompleted) status = `Best score ${progress?.bestScore}`;
 
+  let look: 'plain' | 'completed' | 'next' | 'locked' = isCompleted ? 'completed' : 'plain';
+  if (isLocked) look = 'locked';
+  else if (isNext) look = 'next';
+
   return (
-    <PressableScale
+    <MarkerFrame
       accessibilityLabel={`Level ${number}, ${name}. ${isLocked ? 'Locked. ' : ''}${status}${isCompleted ? `. ${describeStars(stars)}` : ''}`}
-      disabled={isLocked}
+      name={name}
+      status={status}
+      look={look}
+      medal={
+        <GameText isHud tone={isNext ? 'onGold' : 'primary'} style={styles.number}>
+          {number}
+        </GameText>
+      }
       onPress={onPress}
-      style={styles.root}
     >
-      <View
-        style={[
-          styles.medal,
-          isCompleted && styles.completed,
-          isNext && styles.next,
-          isLocked && styles.locked,
-        ]}
-      >
-        {isLocked ? (
-          <Icon name="lock" size={28} />
-        ) : (
-          <GameText isHud tone={isNext ? 'onGold' : 'primary'} style={styles.number}>
-            {number}
-          </GameText>
-        )}
-      </View>
-      <View style={styles.plate}>
-        <GameText isHud variant="label" tone={isLocked ? 'muted' : 'primary'} align="center">
-          {name}
-        </GameText>
-        {isCompleted && <StarRating stars={stars} size={20} />}
-        <GameText isHud variant="small" tone={isLocked ? 'muted' : 'gold'} align="center">
-          {status}
-        </GameText>
-      </View>
-    </PressableScale>
+      {isCompleted && <StarRating stars={stars} size={20} />}
+    </MarkerFrame>
   );
 }
 
-const styles = StyleSheet.create({
-  root: { width: MARKER_WIDTH, alignItems: 'center' },
-  medal: {
-    zIndex: 1,
-    width: MARKER_SIZE,
-    height: MARKER_SIZE,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: radius.round,
-    borderWidth: borderWidth.thick,
-    borderColor: colors.border.ink,
-    backgroundColor: colors.background.secondary,
-    boxShadow: shadows.raised,
-  },
-  completed: { backgroundColor: colors.status.magic, borderColor: colors.accent.goldLight },
-  next: { backgroundColor: colors.accent.gold, borderColor: colors.background.parchmentLight },
-  locked: { backgroundColor: colors.background.deep, borderColor: colors.status.disabled },
-  number: { ...typography.screenTitle, lineHeight: 40 },
-  plate: {
-    alignItems: 'center',
-    marginTop: -spacing.sm,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xs,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.md,
-    borderWidth: borderWidth.thin,
-    borderColor: colors.border.ink,
-    backgroundColor: colors.background.banner,
-  },
-});
+const styles = StyleSheet.create({ number: { ...typography.screenTitle, lineHeight: 40 } });

@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
+import { endlessMapSchema, type EndlessMapDefinition } from './schemas/endless';
 import { enemySchema } from './schemas/enemy';
 import { heroSchema } from './schemas/hero';
-import { levelSchema, type LevelDefinition } from './schemas/level';
+import { levelSchema, type LevelDefinition, type SpawnGroup } from './schemas/level';
 import { towerSchema } from './schemas/tower';
 import { worldSchema } from './schemas/world';
 
@@ -12,6 +13,7 @@ const catalogShape = z.strictObject({
   towers: z.array(towerSchema).min(1),
   enemies: z.array(enemySchema).min(1),
   heroes: z.array(heroSchema).min(1),
+  endlessMaps: z.array(endlessMapSchema),
 });
 
 type CatalogShape = z.infer<typeof catalogShape>;
@@ -20,10 +22,55 @@ function findDuplicates(ids: readonly string[]): string[] {
   return [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
 }
 
+/** Checks that enemies exist and walk or fly along a path meant for them. */
+function findGroupProblems(
+  groups: readonly SpawnGroup[],
+  level: LevelDefinition,
+  catalog: CatalogShape,
+): string[] {
+  return groups.flatMap((group) => {
+    const enemy = catalog.enemies.find(({ id }) => id === group.enemyId);
+    const path = level.paths.find(({ id }) => id === group.pathId);
+    const problems: string[] = [];
+    if (!enemy) problems.push(`uses unknown enemy "${group.enemyId}"`);
+    if (!path) problems.push(`uses unknown path "${group.pathId}"`);
+    if (enemy && path && enemy.movementClass !== path.movementClass) {
+      problems.push(`sends ${enemy.id} along a ${path.movementClass} path`);
+    }
+    return problems;
+  });
+}
+
+function findEndlessProblems(map: EndlessMapDefinition, catalog: CatalogShape): string[] {
+  const { patterns, bossWave } = map.rules;
+  const world = catalog.worlds.find(({ id }) => id === map.worldId);
+  const level = catalog.levels.find(({ id }) => id === map.levelId);
+  const boss = catalog.enemies.find(({ id }) => id === bossWave.boss.enemyId);
+  const problems: string[] = [];
+  if (!world) problems.push(`unknown world "${map.worldId}"`);
+  else if (!level || !world.levelIds.includes(level.id)) {
+    problems.push(`level "${map.levelId}" is not part of its world`);
+  }
+  if (boss && !boss.isBoss) problems.push(`"${boss.id}" is not a boss`);
+  // The set of open patterns only changes where one starts or ends.
+  const changes = patterns.flatMap(({ fromWave, untilWave }) =>
+    untilWave === undefined ? [fromWave] : [fromWave, untilWave + 1],
+  );
+  for (const wave of new Set([1, ...changes])) {
+    const isCovered = patterns.some(
+      ({ fromWave, untilWave = Infinity }) => fromWave <= wave && wave <= untilWave,
+    );
+    if (!isCovered) problems.push(`no pattern for wave ${wave}`);
+  }
+  if (level) {
+    const groups = [...patterns.flatMap((p) => p.groups), bossWave.boss, ...bossWave.escorts];
+    problems.push(...findGroupProblems(groups, level, catalog));
+  }
+  return problems.map((problem) => `endless map "${map.id}": ${problem}`);
+}
+
 function findLevelProblems(level: LevelDefinition, catalog: CatalogShape): string[] {
   const problems: string[] = [];
-  const paths = new Map(level.paths.map((path) => [path.id, path]));
-  const enemies = new Map(catalog.enemies.map((enemy) => [enemy.id, enemy]));
   const towerIds = new Set(catalog.towers.map((tower) => tower.id));
 
   for (const [kind, items] of [
@@ -57,14 +104,8 @@ function findLevelProblems(level: LevelDefinition, catalog: CatalogShape): strin
   }
 
   for (const wave of level.waves) {
-    for (const group of wave.groups) {
-      const enemy = enemies.get(group.enemyId);
-      const path = paths.get(group.pathId);
-      if (!enemy) problems.push(`wave "${wave.id}" uses unknown enemy "${group.enemyId}"`);
-      if (!path) problems.push(`wave "${wave.id}" uses unknown path "${group.pathId}"`);
-      if (enemy && path && enemy.movementClass !== path.movementClass) {
-        problems.push(`wave "${wave.id}" sends ${enemy.id} along a ${path.movementClass} path`);
-      }
+    for (const problem of findGroupProblems(wave.groups, level, catalog)) {
+      problems.push(`wave "${wave.id}" ${problem}`);
     }
   }
 
@@ -92,7 +133,19 @@ function findCatalogProblems(catalog: CatalogShape): string[] {
     if (!referencedIds.includes(id)) problems.push(`level "${id}" is not part of any world`);
   }
 
-  return [...problems, ...catalog.levels.flatMap((level) => findLevelProblems(level, catalog))];
+  // Levels and endless maps share their routes, so their IDs must differ.
+  for (const { id } of catalog.endlessMaps) {
+    if (levelIds.has(id)) problems.push(`endless map "${id}" has the ID of a level`);
+  }
+  for (const id of findDuplicates(catalog.endlessMaps.map(({ worldId }) => worldId))) {
+    problems.push(`world "${id}" has more than one endless map`);
+  }
+
+  return [
+    ...problems,
+    ...catalog.levels.flatMap((level) => findLevelProblems(level, catalog)),
+    ...catalog.endlessMaps.flatMap((map) => findEndlessProblems(map, catalog)),
+  ];
 }
 
 export const catalogSchema = catalogShape.superRefine((catalog, context) => {

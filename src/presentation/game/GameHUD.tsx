@@ -2,7 +2,7 @@ import { Image, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getCatalog } from '@/content';
-import type { LevelDefinition } from '@/content/schemas/level';
+import type { BattleDefinition } from '@/content/schemas/endless';
 import type { GameCommand } from '@/engine/commands';
 import { borderWidth, colors, spacing, stoneTexture } from '@/presentation/theme';
 import { useBattlefieldStore } from '@/store/battlefieldStore';
@@ -20,7 +20,7 @@ import { TowerInfoPanel } from './TowerInfoPanel';
 import { WaveNotification } from './WaveNotification';
 
 interface GameHUDProps {
-  level: LevelDefinition;
+  level: BattleDefinition;
   hud: HudState;
   layout: BattleLayout;
   hasMovedHero: boolean;

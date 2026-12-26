@@ -18,6 +18,8 @@ export interface LabelButtonProps {
   label: string;
   /** A second, smaller line. */
   detail?: string;
+  /** Less room at the sides, for buttons in a tight place. */
+  isNarrow?: boolean;
   icon?: IconName;
   /** For labels that make no sense when read aloud. */
   accessibilityLabel?: string;
@@ -47,6 +49,7 @@ const LOOKS: Record<ButtonLook, { fill: ViewStyle; tone: TextTone }> = {
 export function LabelButton({
   label,
   detail,
+  isNarrow = false,
   icon,
   accessibilityLabel,
   onPress,
@@ -61,7 +64,11 @@ export function LabelButton({
       disabled={disabled}
       onPress={onPress}
       containerStyle={containerStyle}
-      style={{ ...styles.button, ...(disabled ? styles.disabled : fill) }}
+      style={{
+        ...styles.button,
+        ...(isNarrow && styles.narrow),
+        ...(disabled ? styles.disabled : fill),
+      }}
     >
       {icon && <Icon name={icon} />}
       <View style={styles.text}>
@@ -93,6 +100,7 @@ const styles = StyleSheet.create({
     borderWidth: borderWidth.regular,
     boxShadow: shadows.raised,
   },
+  narrow: { paddingHorizontal: spacing.xs },
   disabled: {
     backgroundColor: colors.background.deep,
     borderColor: colors.status.disabled,

@@ -5,8 +5,9 @@ import { useSharedValue, type SharedValue } from 'react-native-reanimated';
 
 import { playEventFeedback } from '@/application/audio';
 import { GameSession, type EnemyLeak } from '@/application/GameSession';
-import type { LevelDefinition } from '@/content/schemas/level';
-import type { LevelResult } from '@/domain/progression';
+import type { BattleResult } from '@/application/progress';
+import type { EndlessResult } from '@/domain/endless';
+import type { BattleDefinition } from '@/content/schemas/endless';
 import type { GameCommand } from '@/engine/commands';
 import { useBattlefieldStore } from '@/store/battlefieldStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -17,6 +18,7 @@ import { createBattlePainter } from './battlePicture';
 import { EffectLayer } from './effects';
 import { isSameHud, toHudState, type HudState } from './hud';
 import { getNotice } from './notices';
+import { saveRunSoFar } from './useSaveResult';
 
 const MS_PER_SECOND = 1000;
 
@@ -25,14 +27,18 @@ interface GameSessionView {
   /** Updated every frame without re-rendering React. */
   battlePicture: SharedValue<SkPicture>;
   dispatch: (command: GameCommand) => void;
+  /** Ends an endless run and shows its result. */
+  endRun: () => void;
+  /** How far the endless run is, or null in a level. */
+  getRun: () => EndlessResult | null;
 }
 
 /** Runs one attempt at a level for as long as the component is mounted. */
 export function useGameSession(
-  level: LevelDefinition,
+  level: BattleDefinition,
   art: BattleArt,
   /** Called once when the level ends. Must be stable between renders. */
-  onFinished: (result: LevelResult, leaks: readonly EnemyLeak[]) => void,
+  onFinished: (result: BattleResult, leaks: readonly EnemyLeak[]) => void,
 ): GameSessionView {
   const [session] = useState(() => new GameSession(level));
   const [actions] = useState(() => new BattleActions());
@@ -75,6 +81,8 @@ export function useGameSession(
           isHeroSelected: selection?.type === 'hero',
         }),
       );
+      const run = session.getRun();
+      if (run && events.some(({ type }) => type === 'WaveCompleted')) void saveRunSoFar(run);
       const result = session.takeResult();
       if (result) onFinished(result, session.getLeaks());
       const next = toHudState(snapshot);
@@ -101,5 +109,8 @@ export function useGameSession(
     [session, publishHud],
   );
 
-  return { hud, battlePicture, dispatch };
+  const endRun = useCallback(() => session.endRun(), [session]);
+  const getRun = useCallback(() => session.getRun(), [session]);
+
+  return { hud, battlePicture, dispatch, endRun, getRun };
 }

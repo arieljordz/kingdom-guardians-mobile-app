@@ -1,4 +1,5 @@
 import type { TowerDefinition } from '@/content/schemas/tower';
+import { reinforceTier } from '@/domain/endless';
 
 import type { EmitEvent } from '../events';
 import type { LevelPlan } from '../levelPlan';
@@ -13,7 +14,9 @@ export function getTowerStats(tower: TowerState, plan: LevelPlan) {
   const definition = plan.towers.get(tower.definitionId);
   const tier = definition?.tiers[tower.tierIndex];
   if (!definition || !tier) throw new Error(`Tower "${tower.id}" has no valid definition`);
-  return { definition, tier };
+  if (!plan.endless) return { definition, tier };
+  const { reinforcement } = plan.endless;
+  return { definition, tier: reinforceTier(tier, tower.reinforcements, reinforcement) };
 }
 
 export function setTargeting(state: GameState, towerId: string, policy: TargetingPolicy): void {

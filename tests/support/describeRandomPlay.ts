@@ -1,6 +1,6 @@
 import { GameSession } from '@/application/GameSession';
 import { getCatalog, getWorldLevels } from '@/content';
-import type { LevelDefinition } from '@/content/schemas/level';
+import type { BattleDefinition } from '@/content/schemas/endless';
 import type { GameCommand } from '@/engine/commands';
 import type { GameEvent } from '@/engine/events';
 import type { GameSnapshot } from '@/engine/snapshot';
@@ -19,7 +19,7 @@ function pick<T>(items: readonly T[], random: () => number): T {
 }
 
 /** Any command, including ones that make no sense at the moment. */
-function randomCommand(level: LevelDefinition, battle: GameSnapshot, random: () => number) {
+function randomCommand(level: BattleDefinition, battle: GameSnapshot, random: () => number) {
   const towerId = battle.towers.length > 0 ? pick(battle.towers, random).id : 'no-such-tower';
   const commands: GameCommand[] = [
     { type: 'START_WAVE' },
@@ -77,7 +77,7 @@ function expectValidBattle(battle: GameSnapshot, startingLives: number) {
 }
 
 /** Taps randomly, with uneven frames and interruptions, until the level ends. */
-function playRandomly(level: LevelDefinition, seed: number) {
+function playRandomly(level: BattleDefinition, seed: number) {
   const random = createRandom(seed);
   const session = new GameSession(level);
   const endings: GameEvent[] = [];
@@ -106,8 +106,12 @@ function playRandomly(level: LevelDefinition, seed: number) {
 /** One test file per world calls this, so the worlds are played at the same time. */
 export function describeRandomPlay(worldId: string): void {
   const world = content.worlds.find(({ id }) => id === worldId)!;
+  describeRandomPlayOf(getWorldLevels(world));
+}
+
+export function describeRandomPlayOf(battles: readonly BattleDefinition[]): void {
   describe('random play', () => {
-    it.each(getWorldLevels(world).map((level) => [level.id, level] as const))(
+    it.each(battles.map((level) => [level.id, level] as const))(
       '%s always ends once and never breaks a rule',
       (_id, level) => {
         for (let seed = 1; seed <= GAMES_PER_LEVEL; seed++) {

@@ -80,7 +80,8 @@ export function getStartWaveLabel(hud: HudState): string | null {
   if (hud.isPaused) return null;
   if (hud.waveStatus === 'waiting') return 'Start wave 1';
   if (hud.waveStatus === 'countdown') {
-    return `Start wave ${hud.waveNumber} (${hud.countdownSeconds}s)`;
+    const bonus = hud.earlyStartGold > 0 ? `, ${hud.earlyStartGold} extra gold` : '';
+    return `Start wave ${hud.waveNumber} (${hud.countdownSeconds}s${bonus})`;
   }
   return null;
 }

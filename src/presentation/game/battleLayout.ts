@@ -1,4 +1,5 @@
-import type { LevelDefinition } from '@/content/schemas/level';
+import type { BattleDefinition } from '@/content/schemas/endless';
+import { getBattleGroups } from '@/domain/waves';
 import { MAP_HEIGHT, MAP_WIDTH, normalizedToMap, type Viewport } from '@/engine/math/viewport';
 import { isLargeScreen } from '@/presentation/theme/dimensions';
 
@@ -41,7 +42,7 @@ const HERO_CLEARANCE = 60;
 const HEALTH_BAR_CLEARANCE = 16;
 
 /** The rows of the map that must stay visible. Everything outside is only scenery. */
-export function getContentRows(level: LevelDefinition): { top: number; bottom: number } {
+export function getContentRows(level: BattleDefinition): { top: number; bottom: number } {
   const rows: { top: number; bottom: number }[] = [];
   const add = (y: number, above: number, below: number) =>
     rows.push({ top: y - above, bottom: y + below });
@@ -50,7 +51,7 @@ export function getContentRows(level: LevelDefinition): { top: number; bottom: n
     add(normalizedToMap(pad.position).y, TOWER_CLEARANCE, PAD_CLEARANCE);
   }
   add(normalizedToMap(level.hero.startPosition).y, HERO_CLEARANCE, HERO_CLEARANCE / 2);
-  const groups = level.waves.flatMap((wave) => wave.groups);
+  const groups = getBattleGroups(level);
   for (const path of level.paths) {
     const enemyIds = groups
       .filter(({ pathId }) => pathId === path.id)

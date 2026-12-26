@@ -5,7 +5,7 @@ export interface TrailPoint {
 
 /** Markers keep this far from the edges, as shares of the map area. */
 const MARGIN_X = 0.11;
-const HIGH = 0.26;
+const HIGH = 0.2;
 const LOW = 0.66;
 const DOT_SPACING = 26;
 /** Dots stop before they run under a marker. */

@@ -40,7 +40,7 @@ const hazardSchema = z.strictObject({
 /** Decides the ground and scenery. It has no effect on the rules. */
 export const terrainSchema = z.enum(['forest', 'desert', 'snow', 'volcano']);
 
-const spawnGroupSchema = z.strictObject({
+export const spawnGroupSchema = z.strictObject({
   enemyId: idSchema,
   pathId: idSchema,
   count: positiveInt,
@@ -82,6 +82,8 @@ export const levelSchema = z.strictObject({
 });
 
 export type LevelDefinition = z.infer<typeof levelSchema>;
+export type SpawnGroup = z.infer<typeof spawnGroupSchema>;
+export type WaveDefinition = z.infer<typeof waveSchema>;
 export type Terrain = z.infer<typeof terrainSchema>;
 export type HazardDefinition = z.infer<typeof hazardSchema>;
 export type BuildPadDefinition = z.infer<typeof buildPadSchema>;

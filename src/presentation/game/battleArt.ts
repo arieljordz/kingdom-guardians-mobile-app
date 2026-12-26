@@ -1,7 +1,8 @@
 import { loadData, Skia, type SkImage } from '@shopify/react-native-skia';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
-import type { LevelDefinition } from '@/content/schemas/level';
+import type { BattleDefinition } from '@/content/schemas/endless';
+import { getBattleGroups } from '@/domain/waves';
 
 import { battleManifest, type BattleAsset } from './battleManifest';
 import { TERRAIN_THEMES, THEMED_SCENERY } from './terrainThemes';
@@ -43,12 +44,10 @@ export async function loadBattleArt(
  * The pictures one level needs. Those of the enemies and the scenery it does not have would only
  * take memory, which small phones are short of.
  */
-export function createLevelManifest(level: LevelDefinition): ReadonlyMap<string, BattleAsset> {
+export function createLevelManifest(level: BattleDefinition): ReadonlyMap<string, BattleAsset> {
   const { ground, road, scenery } = TERRAIN_THEMES[level.terrain];
   const textures = new Set([ground, road]);
-  const enemies = new Set(
-    level.waves.flatMap(({ groups }) => groups.map((group) => group.enemyId)),
-  );
+  const enemies = new Set(getBattleGroups(level).map(({ enemyId }) => enemyId));
   const isNeeded = (key: string) => {
     const [folder, ...rest] = key.split('/');
     const name = rest.join('/');
@@ -66,7 +65,7 @@ const isLoaded = (manifest: ReadonlyMap<string, BattleAsset>) =>
   Array.from(manifest.keys()).every((key) => cachedArt.has(key));
 
 /** Loads what the level needs. The next battle reuses it and tries missing pictures again. */
-export function useBattleArt(level: LevelDefinition) {
+export function useBattleArt(level: BattleDefinition) {
   const manifest = useMemo(() => createLevelManifest(level), [level]);
   const [art, setArt] = useState(() => (isLoaded(manifest) ? cachedArt : null));
   const [hasFailed, setHasFailed] = useState(false);

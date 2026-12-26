@@ -1,5 +1,6 @@
 import { getCatalog } from '@/content';
-import type { LevelDefinition } from '@/content/schemas/level';
+import type { BattleDefinition } from '@/content/schemas/endless';
+import { countBattleWaves, findWaveNumber, getBattleWave } from '@/domain/waves';
 import type { GameEvent } from '@/engine/events';
 import type { Notice } from '@/store/battlefieldStore';
 
@@ -23,18 +24,20 @@ export function createHint(title: string): Notice {
   return { tone: 'info', title, priority: PRIORITY.hint };
 }
 
-function describeWave(level: LevelDefinition, waveId: string): Notice {
-  const index = level.waves.findIndex((wave) => wave.id === waveId);
-  const boss = level.waves[index]?.groups
-    .map((group) => getCatalog().enemies.find((enemy) => enemy.id === group.enemyId))
+function describeWave(level: BattleDefinition, waveId: string): Notice {
+  const number = findWaveNumber(level, waveId);
+  const total = countBattleWaves(level);
+  const boss = getBattleWave(level, number)
+    ?.groups.map((group) => getCatalog().enemies.find((enemy) => enemy.id === group.enemyId))
     .find((enemy) => enemy?.isBoss);
   if (boss) {
     return { tone: 'danger', title: 'Boss incoming', detail: boss.name, priority: PRIORITY.boss };
   }
-  const isLast = index === level.waves.length - 1;
+  let title = total === null ? `Wave ${number}` : `Wave ${number} of ${total}`;
+  if (number === total) title = 'Final wave';
   return {
     tone: 'info',
-    title: isLast ? 'Final wave' : `Wave ${index + 1} of ${level.waves.length}`,
+    title,
     detail: 'Enemies are on the road',
     priority: PRIORITY.wave,
   };
@@ -54,17 +57,18 @@ function describeEscapes(events: readonly GameEvent[]): Notice | null {
   };
 }
 
-function describeEvent(event: GameEvent, level: LevelDefinition): Notice | null {
+function describeEvent(event: GameEvent, level: BattleDefinition): Notice | null {
   switch (event.type) {
     case 'WaveStarted':
       return describeWave(level, event.waveId);
     case 'WaveCompleted': {
-      const index = level.waves.findIndex((wave) => wave.id === event.waveId);
-      const next = level.waves[index + 1];
+      const number = findWaveNumber(level, event.waveId);
+      const next = getBattleWave(level, number + 1);
+      const hasBadge = level.endless?.badgeWaves.includes(number);
       if (!next) return null;
       return {
         tone: 'success',
-        title: `Wave ${index + 1} cleared`,
+        title: `Wave ${number} cleared${hasBadge ? ': badge earned' : ''}`,
         detail: `Next wave in ${next.countdownSeconds} seconds`,
         priority: PRIORITY.wave,
       };
@@ -91,7 +95,7 @@ function describeEvent(event: GameEvent, level: LevelDefinition): Notice | null 
 }
 
 /** The most important thing to tell the player about this frame, if anything. */
-export function getNotice(events: readonly GameEvent[], level: LevelDefinition): Notice | null {
+export function getNotice(events: readonly GameEvent[], level: BattleDefinition): Notice | null {
   // The results screen takes over.
   if (events.some(({ type }) => type === 'LevelWon' || type === 'LevelLost')) return null;
   let best = describeEscapes(events);

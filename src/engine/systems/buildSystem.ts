@@ -36,6 +36,7 @@ export function buildTower(
     padId,
     position: pad.position,
     tierIndex: 0,
+    reinforcements: 0,
     targeting: 'first',
     targetId: null,
     cooldownSeconds: 0,

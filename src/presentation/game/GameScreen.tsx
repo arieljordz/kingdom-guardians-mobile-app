@@ -5,7 +5,7 @@ import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { getCampaignOrder, getCatalog } from '@/content';
-import type { LevelDefinition } from '@/content/schemas/level';
+import type { BattleDefinition } from '@/content/schemas/endless';
 import { getNextLevelId } from '@/domain/progression';
 import type { Vec2 } from '@/engine/math/geometry';
 import { GameText } from '@/presentation/components/GameText';
@@ -26,9 +26,9 @@ import { GameResultOverlay } from './GameResultOverlay';
 import { createHint } from './notices';
 import { PauseOverlay } from './PauseOverlay';
 import { useGameSession } from './useGameSession';
-import { useSaveResult } from './useSaveResult';
+import { saveRunSoFar, useSaveResult } from './useSaveResult';
 
-export function GameScreen({ level }: { level: LevelDefinition }) {
+export function GameScreen({ level }: { level: BattleDefinition }) {
   const router = useRouter();
   const [attempt, setAttempt] = useState(1);
   const isCompleted = useProgressStore((state) => state.levels.get(level.id)?.isCompleted ?? false);
@@ -69,7 +69,7 @@ export function GameScreen({ level }: { level: LevelDefinition }) {
 }
 
 interface GameAttemptProps {
-  level: LevelDefinition;
+  level: BattleDefinition;
   art: BattleArt;
   /** Null when tutorial tips are off. */
   onHideTips: (() => void) | null;
@@ -82,7 +82,9 @@ function GameAttempt({ level, art, onHideTips, onRestart }: GameAttemptProps) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [hasMovedHero, setHasMovedHero] = useState(false);
   const { finished, save, retrySave } = useSaveResult();
-  const { hud, battlePicture, dispatch } = useGameSession(level, art, save);
+  const { hud, battlePicture, dispatch, endRun, getRun } = useGameSession(level, art, save);
+  // The run is saved after every wave, so the results need the record from before it.
+  const [previousRecord] = useState(() => useProgressStore.getState().endlessRecords.get(level.id));
   const { selection, select, showNotice, reset } = useBattlefieldStore();
   const hasReducedEffects = useSettingsStore((state) => state.settings.hasReducedEffects);
   const { top, right, bottom, left } = safeArea;
@@ -153,6 +155,11 @@ function GameAttempt({ level, art, onHideTips, onRestart }: GameAttemptProps) {
   };
 
   const goToCampaign = () => (router.canGoBack() ? router.back() : router.replace('/campaign'));
+  const restartFromPause = () => {
+    const run = getRun();
+    if (run) void saveRunSoFar(run).then(onRestart);
+    else onRestart();
+  };
   const nextLevelId = getNextLevelId(getCampaignOrder(), level.id);
 
   const handleLayout = useCallback(
@@ -198,6 +205,7 @@ function GameAttempt({ level, art, onHideTips, onRestart }: GameAttemptProps) {
         <GameResultOverlay
           level={level}
           finished={finished}
+          previousRecord={previousRecord}
           onRetrySave={retrySave}
           onNextLevel={
             nextLevelId
@@ -216,9 +224,10 @@ function GameAttempt({ level, art, onHideTips, onRestart }: GameAttemptProps) {
         <PauseOverlay
           levelName={level.name}
           onHideTips={onHideTips}
+          completedWaves={level.endless ? hud.waveNumber - 1 : null}
           onResume={() => dispatch({ type: 'RESUME' })}
-          onRestart={onRestart}
-          onLeave={() => router.dismissTo('/')}
+          onRestart={restartFromPause}
+          onLeave={level.endless ? endRun : () => router.dismissTo('/')}
         />
       )}
     </View>

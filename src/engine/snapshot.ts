@@ -1,9 +1,11 @@
+import type { TowerTier } from '@/content/schemas/tower';
+
 import type { LevelPlan } from './levelPlan';
 import type { Vec2 } from './math/geometry';
 import type { GamePhase, GameSpeed, GameState, WaveStatus } from './state';
 import { getTowerStats } from './systems/towerSystem';
-import { getNextTier, getSellValue } from './systems/upgradeSystem';
-import { countRemainingEnemies } from './systems/waveSystem';
+import { getSellValue, getUpgrade } from './systems/upgradeSystem';
+import { countRemainingEnemies, getEarlyStartGold } from './systems/waveSystem';
 import type { TargetingPolicy } from './targeting';
 
 export interface EnemySnapshot {
@@ -45,6 +47,10 @@ export interface HeroSnapshot {
 /** What the next upgrade costs and changes. */
 export interface UpgradeSnapshot {
   readonly cost: number;
+  /** True after the highest level, in endless battles. */
+  readonly isReinforcement: boolean;
+  /** Every stat after the upgrade. */
+  readonly tier: TowerTier;
   readonly damage: number;
   readonly range: number;
   readonly cooldownSeconds: number;
@@ -56,11 +62,14 @@ export interface TowerSnapshot {
   readonly padId: string;
   readonly position: Vec2;
   readonly level: number;
+  readonly reinforcements: number;
+  /** Every stat right now. */
+  readonly tier: TowerTier;
   readonly damage: number;
   readonly range: number;
   readonly cooldownSeconds: number;
   readonly targeting: TargetingPolicy;
-  /** Null at the highest level. */
+  /** Null when there is nothing left to buy. */
   readonly upgrade: UpgradeSnapshot | null;
   readonly sellValue: number;
 }
@@ -82,8 +91,11 @@ export interface GameSnapshot {
   readonly waveStatus: WaveStatus;
   /** 1-based number of the current or upcoming wave. */
   readonly waveNumber: number;
-  readonly totalWaves: number;
+  /** Null when the waves never end. */
+  readonly totalWaves: number | null;
   readonly countdownSeconds: number;
+  /** Paid if the player starts the next wave now. Zero outside endless battles. */
+  readonly earlyStartGold: number;
   readonly enemiesRemaining: number;
   readonly hero: HeroSnapshot;
   readonly towers: readonly TowerSnapshot[];
@@ -99,22 +111,26 @@ export interface GameSnapshot {
 export function createTowerSnapshots(state: GameState, plan: LevelPlan): TowerSnapshot[] {
   return Array.from(state.towers.values(), (tower) => {
     const { tier } = getTowerStats(tower, plan);
-    const next = getNextTier(tower, plan);
+    const next = getUpgrade(tower, plan);
     return {
       id: tower.id,
       definitionId: tower.definitionId,
       padId: tower.padId,
       position: tower.position,
       level: tower.tierIndex + 1,
+      reinforcements: tower.reinforcements,
+      tier,
       damage: tier.damage,
       range: tier.range,
       cooldownSeconds: tier.cooldownSeconds,
       targeting: tower.targeting,
       upgrade: next && {
         cost: next.cost,
-        damage: next.damage,
-        range: next.range,
-        cooldownSeconds: next.cooldownSeconds,
+        isReinforcement: next.isReinforcement,
+        tier: next.tier,
+        damage: next.tier.damage,
+        range: next.tier.range,
+        cooldownSeconds: next.tier.cooldownSeconds,
       },
       sellValue: getSellValue(tower, plan),
     };
@@ -139,8 +155,9 @@ export function createSnapshot(
     enemyScore: state.enemyScore,
     waveStatus: state.wave.status,
     waveNumber: state.wave.index + 1,
-    totalWaves: plan.waves.length,
+    totalWaves: plan.totalWaves,
     countdownSeconds: state.wave.countdownSeconds,
+    earlyStartGold: getEarlyStartGold(state, plan),
     enemiesRemaining: countRemainingEnemies(state, plan),
     hero: {
       definitionId: plan.hero.definition.id,

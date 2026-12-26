@@ -2,16 +2,14 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { getCampaignOrder, getWorldLevels } from '@/content';
+import { findEndlessMap, getCampaignOrder, getWorldLevels, isEndlessMapUnlocked } from '@/content';
 import type { WorldDefinition } from '@/content/schemas/world';
 import { getContinueLevelId, summarizeLevels } from '@/domain/progression';
 import { MAX_STARS } from '@/domain/scoring';
 import { GameText } from '@/presentation/components/GameText';
-import {
-  LevelMarker,
-  MARKER_SIZE,
-  MARKER_WIDTH,
-} from '@/presentation/components/cards/LevelMarker';
+import { EndlessMarker } from '@/presentation/components/cards/EndlessMarker';
+import { LevelMarker } from '@/presentation/components/cards/LevelMarker';
+import { MARKER_SIZE, MARKER_WIDTH } from '@/presentation/components/cards/MarkerFrame';
 import { Icon } from '@/presentation/components/icons/Icon';
 import { Screen } from '@/presentation/components/layout/Screen';
 import { TooltipPanel } from '@/presentation/components/panels/TooltipPanel';
@@ -24,13 +22,20 @@ export function LevelSelectionScreen({ world }: { world: WorldDefinition }) {
   const router = useRouter();
   const [area, setArea] = useState({ width: 0, height: 0 });
   const progress = useProgressStore((state) => state.levels);
+  const records = useProgressStore((state) => state.endlessRecords);
   const levels = getWorldLevels(world);
+  const endlessMap = findEndlessMap(world.id);
+  const isEndlessOpen = endlessMap !== undefined && isEndlessMapUnlocked(endlessMap.id, progress);
   const nextLevelId = getContinueLevelId(getCampaignOrder(), progress) ?? levels[0]?.id;
   const { stars } = summarizeLevels(world.levelIds, progress);
-  const points = layoutTrail(levels.length).map(({ x, y }) => ({
+  const points = layoutTrail(levels.length + (endlessMap ? 1 : 0)).map(({ x, y }) => ({
     x: x * area.width,
     y: y * area.height,
   }));
+
+  const endlessPoint = points[levels.length];
+  const openBriefing = (levelId: string) =>
+    router.push({ pathname: '/briefing/[levelId]', params: { levelId } });
 
   return (
     <Screen
@@ -61,7 +66,8 @@ export function LevelSelectionScreen({ world }: { world: WorldDefinition }) {
         {area.width > 0 &&
           points.map((point, index) => {
             const next = points[index + 1];
-            const isOpen = progress.get(levels[index + 1]?.id ?? '')?.isUnlocked ?? false;
+            const nextLevel = levels[index + 1];
+            const isOpen = nextLevel ? progress.get(nextLevel.id)?.isUnlocked : isEndlessOpen;
             return next
               ? layoutDots(point, next).map((dot) => (
                   <View
@@ -89,13 +95,27 @@ export function LevelSelectionScreen({ world }: { world: WorldDefinition }) {
                   progress={progress.get(level.id)}
                   previousName={levels[index - 1]?.name}
                   isNext={level.id === nextLevelId}
-                  onPress={() =>
-                    router.push({ pathname: '/briefing/[levelId]', params: { levelId: level.id } })
-                  }
+                  onPress={() => openBriefing(level.id)}
                 />
               </View>
             );
           })}
+        {area.width > 0 && endlessMap && endlessPoint && (
+          <View
+            style={[
+              styles.marker,
+              { left: endlessPoint.x - MARKER_WIDTH / 2, top: endlessPoint.y - MARKER_SIZE / 2 },
+            ]}
+          >
+            <EndlessMarker
+              map={endlessMap}
+              isUnlocked={isEndlessOpen}
+              record={records.get(endlessMap.id)}
+              lastLevelName={levels[levels.length - 1]?.name ?? ''}
+              onPress={() => openBriefing(endlessMap.id)}
+            />
+          </View>
+        )}
       </View>
     </Screen>
   );

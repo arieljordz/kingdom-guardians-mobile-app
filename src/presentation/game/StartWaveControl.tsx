@@ -1,6 +1,6 @@
 import { Image, StyleSheet, View } from 'react-native';
 
-import type { LevelDefinition } from '@/content/schemas/level';
+import type { BattleDefinition } from '@/content/schemas/endless';
 import { GameText } from '@/presentation/components/GameText';
 import { PrimaryButton } from '@/presentation/components/buttons/PrimaryButton';
 import { TooltipPanel } from '@/presentation/components/panels/TooltipPanel';
@@ -10,7 +10,7 @@ import { getStartWaveLabel, type HudState } from './hud';
 import { getWaveEnemies, getWavePreview } from './tips';
 
 interface StartWaveControlProps {
-  level: LevelDefinition;
+  level: BattleDefinition;
   hud: HudState;
   isCompact: boolean;
   onStart: () => void;
@@ -22,6 +22,9 @@ export function StartWaveControl({ level, hud, isCompact, onStart }: StartWaveCo
   const rootStyle = [styles.root, isCompact && styles.compact];
   if (!label) return <View style={rootStyle} />;
   const isCountingDown = hud.waveStatus === 'countdown';
+  let detail = `wave ${hud.waveNumber}`;
+  if (hud.earlyStartGold > 0) detail = `+${hud.earlyStartGold} gold`;
+  else if (isCountingDown) detail = `in ${hud.countdownSeconds}s, or now`;
   return (
     <View pointerEvents="box-none" style={rootStyle}>
       <View
@@ -42,7 +45,8 @@ export function StartWaveControl({ level, hud, isCompact, onStart }: StartWaveCo
       </View>
       <PrimaryButton
         label={isCountingDown ? `Wave ${hud.waveNumber}` : 'Start'}
-        detail={isCountingDown ? `in ${hud.countdownSeconds}s, or now` : `wave ${hud.waveNumber}`}
+        detail={detail}
+        isNarrow
         accessibilityLabel={label}
         onPress={onStart}
       />

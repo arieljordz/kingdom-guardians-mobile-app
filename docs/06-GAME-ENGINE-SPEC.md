@@ -209,6 +209,14 @@ Hero state includes health, position, destination, attack cooldown, target, abil
 
 The order of one tick is: commands, waves, enemy movement, burrowing, hero, boss attacks, hazards, towers, projectiles, deaths, escapes, outcome.
 
+### 11c. Endless battles
+
+See [11-ENDLESS-MODE.md](11-ENDLESS-MODE.md). These rules only apply when the plan has `endless` rules:
+- The engine plans each wave when it is first needed, and there is no last wave, so the battle cannot be won.
+- Upgrading a tower at its highest level reinforces it.
+- Completing a boss wave returns lives, never above the starting lives.
+- Starting a wave during the countdown pays gold for the skipped seconds, rounded down.
+
 ### 12. Economy and game outcome
 
 All gold mutations pass through EconomySystem. Reward events must be idempotent. Selling tower refund is based on total invested cost and configured refund percentage, rounded down. Shots already in flight from a sold tower still land.

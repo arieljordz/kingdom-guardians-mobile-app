@@ -13,6 +13,8 @@ interface PauseOverlayProps {
   levelName: string;
   /** Null when tutorial tips are off. */
   onHideTips: (() => void) | null;
+  /** Waves completed in an endless run, or null in a level. */
+  completedWaves: number | null;
   onResume: () => void;
   onRestart: () => void;
   onLeave: () => void;
@@ -24,6 +26,7 @@ type PauseView = 'menu' | 'settings' | 'restart' | 'leave';
 export function PauseOverlay({
   levelName,
   onHideTips,
+  completedWaves,
   onResume,
   onRestart,
   onLeave,
@@ -40,6 +43,21 @@ export function PauseOverlay({
       >
         <SettingsForm />
       </ModalPanel>
+    );
+  }
+  if ((view === 'restart' || view === 'leave') && completedWaves !== null) {
+    const isRestart = view === 'restart';
+    const waves =
+      completedWaves === 1 ? '1 completed wave counts' : `${completedWaves} completed waves count`;
+    return (
+      <ConfirmDialog
+        title={isRestart ? 'Start a new run?' : 'End this run?'}
+        warning={`This run ends here. Its ${waves} for your record.`}
+        cancelLabel="Keep playing"
+        confirmLabel={isRestart ? 'New run' : 'End run'}
+        onCancel={showMenu}
+        onConfirm={isRestart ? onRestart : onLeave}
+      />
     );
   }
   if (view === 'restart' || view === 'leave') {
@@ -62,7 +80,7 @@ export function PauseOverlay({
         <PrimaryButton label="Resume" icon="play" onPress={onResume} />
         <View style={styles.pair}>
           <SecondaryButton
-            label="Restart level"
+            label={completedWaves === null ? 'Restart level' : 'New run'}
             icon="restart"
             containerStyle={styles.half}
             onPress={() => setView('restart')}
@@ -84,8 +102,8 @@ export function PauseOverlay({
             />
           )}
           <SecondaryButton
-            label="Main menu"
-            icon="home"
+            label={completedWaves === null ? 'Main menu' : 'End run'}
+            icon={completedWaves === null ? 'home' : 'crown'}
             containerStyle={styles.half}
             onPress={() => setView('leave')}
           />
