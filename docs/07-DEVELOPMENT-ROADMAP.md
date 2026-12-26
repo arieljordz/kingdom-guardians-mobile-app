@@ -77,6 +77,10 @@ The schedule assumes one primary developer using Claude Code as an assistant. Re
 
 **Exit criteria:** signed release builds pass smoke tests and are ready for store submission.
 
+### After 1.0 — Endless mode
+- Build the approved design in [11-ENDLESS-MODE.md](11-ENDLESS-MODE.md), starting with the forest map.
+- Playtest the forest map before adding the other three.
+
 ### Milestones
 
 - M1: Rendered map and touch prototype.
